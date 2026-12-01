@@ -94,6 +94,10 @@
                                             <a href="{{ route('admin.purchases.edit', $entry->source_id) }}" class="badge badge-light-info text-info border">
                                                 <i class="fa fa-shopping-cart mr-1"></i> Purchase #{{ $entry->source_id }}
                                             </a>
+                                        @elseif($entry->source_type === \App\Models\PurchaseReturn::class && $entry->source_id)
+                                            <a href="{{ route('admin.purchase-returns.show', $entry->source_id) }}" class="badge badge-light-warning text-warning border">
+                                                <i class="fa fa-reply-all mr-1"></i> Purchase Return #{{ $entry->source_id }}
+                                            </a>
                                         @elseif($entry->source_type === \App\Models\Supplier::class || $entry->source_type === \App\Models\PurchasePayment::class)
                                             <a href="{{ route('admin.suppliers.index') }}" class="badge badge-light-warning text-warning border">
                                                 <i class="fa fa-user mr-1"></i> Supplier Payment
@@ -152,6 +156,10 @@
                                     <div class="d-flex align-items-center justify-content-center" style="gap: 4px;">
                                         @if($entry->source_type === \App\Models\Purchase::class && $entry->source_id)
                                             <a href="{{ route('admin.purchases.edit', $entry->source_id) }}" class="btn btn-outline-info btn-xs" title="Edit Source Purchase">
+                                                <i class="fa fa-pencil"></i>
+                                            </a>
+                                        @elseif($entry->source_type === \App\Models\PurchaseReturn::class && $entry->source_id)
+                                            <a href="{{ route('admin.purchase-returns.edit', $entry->source_id) }}" class="btn btn-outline-warning btn-xs" title="Edit Purchase Return">
                                                 <i class="fa fa-pencil"></i>
                                             </a>
                                         @elseif($entry->source_type === \App\Models\Supplier::class || $entry->source_type === \App\Models\PurchasePayment::class)

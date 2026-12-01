@@ -12,9 +12,14 @@
 @endsection
 
 @section('breadcrumb-right')
-    <a href="{{ route('admin.suppliers.create') }}" class="btn btn-primary btn-sm">
-        <i class="fa fa-plus"></i> New Supplier
-    </a>
+    <div class="d-flex align-items-center" style="gap: 8px;">
+        <a href="{{ route('admin.purchase-returns.index') }}" class="btn btn-outline-warning btn-sm font-weight-bold text-dark">
+            <i class="fa fa-reply-all mr-1"></i> Purchase Returns
+        </a>
+        <a href="{{ route('admin.suppliers.create') }}" class="btn btn-primary btn-sm">
+            <i class="fa fa-plus"></i> New Supplier
+        </a>
+    </div>
 @endsection
 
 @section('content')
@@ -76,6 +81,7 @@
                             <th class="text-dark font-weight-bold">Email</th>
                             <th class="text-center text-dark font-weight-bold" style="width: 100px;">Purchases</th>
                             <th class="text-right text-dark font-weight-bold" style="width: 140px;">Total Bought</th>
+                            <th class="text-right text-dark font-weight-bold" style="width: 130px;">Returned</th>
                             <th class="text-right text-dark font-weight-bold" style="width: 140px;">Total Paid</th>
                             <th class="text-right text-dark font-weight-bold" style="width: 140px;">Current Due</th>
                             <th class="text-center text-dark font-weight-bold" style="width: 170px;">Action</th>
@@ -96,6 +102,7 @@
                                 <td>{{ $supplier->email ?? '—' }}</td>
                                 <td class="text-center font-roboto">{{ $supplier->purchases_count }}</td>
                                 <td class="text-right font-roboto">{!! theMoney($supplier->purchases_sum_total_amount ?? 0) !!}</td>
+                                <td class="text-right font-roboto text-warning font-weight-bold">{!! ($supplier->purchase_returns_sum_total_amount ?? 0) > 0 ? theMoney($supplier->purchase_returns_sum_total_amount) : '—' !!}</td>
                                 <td class="text-right font-roboto text-success">{!! theMoney($supplier->purchases_sum_paid_amount ?? 0) !!}</td>
                                 <td class="text-right font-roboto font-weight-bold {{ $supplier->current_due > 0 ? 'text-danger' : 'text-success' }}">
                                     {!! theMoney($supplier->current_due) !!}
@@ -169,7 +176,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="text-center text-muted py-4">No suppliers created yet.</td>
+                                <td colspan="9" class="text-center text-muted py-4">No suppliers created yet.</td>
                             </tr>
                         @endforelse
                     </tbody>

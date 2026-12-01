@@ -11,7 +11,12 @@
 @endsection
 
 @section('breadcrumb-right')
-    <div class="theme-form m-t-10">
+    <div class="theme-form m-t-10 d-flex align-items-center" style="gap: 8px;">
+        @if($purchase->supplier_id)
+            <a href="{{ route('admin.purchase-returns.create', ['supplier_id' => $purchase->supplier_id, 'purchase_id' => $purchase->id]) }}" class="btn btn-warning btn-sm font-weight-bold text-dark">
+                <i class="fa fa-reply-all mr-1"></i> Return Products
+            </a>
+        @endif
         <button type="button" class="btn btn-primary btn-sm" onclick="printPage()">
             <i class="fa fa-print"></i> Print Report
         </button>
@@ -136,6 +141,53 @@
             </div>
         </div>
     </div>
+
+    @if($purchase->returns->isNotEmpty())
+        <div class="row mt-4 no-print">
+            <div class="col-12">
+                <div class="rounded-sm shadow-sm card border">
+                    <div class="p-3 bg-light border-bottom d-flex align-items-center justify-content-between">
+                        <h5 class="mb-0 font-weight-bold text-dark"><i class="fa fa-reply-all text-warning mr-1"></i> Purchase Returns Linked to this PO</h5>
+                        <span class="badge badge-warning text-dark">{{ $purchase->returns->count() }} {{ \Illuminate\Support\Str::plural('Return', $purchase->returns->count()) }}</span>
+                    </div>
+                    <div class="p-0 card-body">
+                        <div class="table-responsive">
+                            <table class="table mb-0 table-bordered table-hover">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th>Return Date</th>
+                                        <th>Return #</th>
+                                        <th>Items</th>
+                                        <th class="text-right">Total Returned</th>
+                                        <th class="text-right">Cash Refund</th>
+                                        <th class="text-right">Due Adjusted</th>
+                                        <th class="text-center">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($purchase->returns as $ret)
+                                        <tr>
+                                            <td>{{ $ret->return_date->format('d M Y') }}</td>
+                                            <td class="font-weight-bold">
+                                                <a href="{{ route('admin.purchase-returns.show', $ret) }}">{{ $ret->return_number ?: ('PR-#'.$ret->id) }}</a>
+                                            </td>
+                                            <td>{{ $ret->items->sum('quantity') }} pcs</td>
+                                            <td class="text-right font-weight-bold">{!! theMoney($ret->total_amount) !!}</td>
+                                            <td class="text-right text-success">{!! theMoney($ret->refund_amount) !!}</td>
+                                            <td class="text-right text-primary font-weight-bold">{!! theMoney($ret->due_adjusted) !!}</td>
+                                            <td class="text-center">
+                                                <a href="{{ route('admin.purchase-returns.show', $ret) }}" class="btn btn-outline-info btn-xs"><i class="fa fa-eye"></i> View</a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>
 @endsection
 

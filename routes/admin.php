@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductVariationController;
 use App\Http\Controllers\Admin\PurchaseController;
+use App\Http\Controllers\Admin\PurchaseReturnController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\ResellerController;
 use App\Http\Controllers\Admin\ReturnReportController;
@@ -163,6 +164,7 @@ Route::group(['as' => 'admin.'], function (): void {
             'menu-items' => MenuItemController::class,
             'category-menus' => CategoryMenuController::class,
             'purchases' => PurchaseController::class,
+            'purchase-returns' => PurchaseReturnController::class,
             'coupons' => CouponController::class,
         ]);
 

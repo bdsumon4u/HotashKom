@@ -49,6 +49,11 @@ class Purchase extends Model
         return $this->hasMany(ProductPurchase::class);
     }
 
+    public function returns(): HasMany
+    {
+        return $this->hasMany(PurchaseReturn::class);
+    }
+
     public function admin(): BelongsTo
     {
         return $this->belongsTo(Admin::class);

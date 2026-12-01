@@ -217,6 +217,8 @@
                                                 </div>
                                                 @if(in_array($item->source_type, ['Shipment', 'CourierReturn', 'CourierPayout'], true))
                                                     <a href="{{ route('admin.accounting.movements.show', $item->journal_entry_id) }}" class="btn btn-outline-primary btn-xs mt-1">Details</a>
+                                                @elseif($item->source_type === \App\Models\PurchaseReturn::class && $item->source_id)
+                                                    <a href="{{ route('admin.purchase-returns.show', $item->source_id) }}" class="btn btn-outline-warning btn-xs mt-1 text-dark">View Return</a>
                                                 @endif
                                                 @if($item->reference)
                                                     <span class="badge badge-light border text-muted mt-1">Ref: {{ $item->reference }}</span>

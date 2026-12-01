@@ -9,7 +9,6 @@ use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Services\AccountingService;
 use App\Services\PurchaseStockService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -52,6 +51,8 @@ class PurchaseController extends Controller
     public function show(Purchase $purchase)
     {
         abort_unless(request()->user()->is('admin'), 403, 'You don\'t have permission.');
+
+        $purchase->load(['returns.items', 'productPurchases.product', 'admin']);
 
         return view('admin.purchases.show', compact('purchase'));
     }

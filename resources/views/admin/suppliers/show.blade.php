@@ -17,6 +17,9 @@
         <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#paySupplierModal">
             <i class="fa fa-money mr-1"></i> Disburse Payment
         </button>
+        <a href="{{ route('admin.purchase-returns.create', ['supplier_id' => $supplier->id]) }}" class="btn btn-warning btn-sm font-weight-bold text-dark">
+            <i class="fa fa-reply-all mr-1"></i> Return Products
+        </a>
         <a href="{{ route('admin.purchases.create') }}" class="btn btn-primary btn-sm">
             <i class="fa fa-shopping-cart mr-1"></i> New Purchase
         </a>
@@ -37,7 +40,7 @@
 
     <!-- Supplier Overview Cards -->
     <div class="row mb-4">
-        <div class="col-md-4 mb-3">
+        <div class="col-md-3 mb-3">
             <div class="card h-100 shadow-sm border-left-primary">
                 <div class="card-body p-3">
                     <span class="text-muted small">Supplier Details</span>
@@ -54,7 +57,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4 mb-3">
+        <div class="col-md-3 mb-3">
             <div class="card h-100 shadow-sm border-left-info">
                 <div class="card-body p-3">
                     <span class="text-muted small">Total Purchased</span>
@@ -63,12 +66,28 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4 mb-3">
+        <div class="col-md-3 mb-3">
+            <div class="card h-100 shadow-sm border-left-warning">
+                <div class="card-body p-3">
+                    <span class="text-muted small">Purchase Returns</span>
+                    <h4 class="font-roboto font-weight-bold mb-0 text-warning">{!! theMoney($supplier->purchaseReturns->sum('total_amount')) !!}</h4>
+                    <small class="text-muted">Due Adjusted: {!! theMoney($supplier->purchaseReturns->sum('due_adjusted')) !!}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
             <div class="card h-100 shadow-sm border-left-danger">
                 <div class="card-body p-3">
                     <span class="text-muted small">Current Outstanding Due</span>
-                    <h4 class="font-roboto font-weight-bold mb-0 text-danger">{!! theMoney($supplier->current_due) !!}</h4>
-                    <small class="text-muted">Opening: {!! theMoney($supplier->opening_balance) !!}</small>
+                    <h4 class="font-roboto font-weight-bold mb-0 {{ $supplier->current_due > 0 ? 'text-danger' : 'text-success' }}">
+                        {!! theMoney($supplier->current_due) !!}
+                    </h4>
+                    <small class="text-muted">
+                        @if($supplier->current_due < 0)
+                            Advance / Credit with Supplier |
+                        @endif
+                        Opening: {!! theMoney($supplier->opening_balance) !!}
+                    </small>
                 </div>
             </div>
         </div>
@@ -133,6 +152,79 @@
                         @empty
                             <tr>
                                 <td colspan="8" class="text-center text-muted py-4">No purchases recorded for this supplier yet.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Purchase Returns Table -->
+    <div class="card shadow-sm border mb-4" style="background: #ffffff;">
+        <div class="card-header p-3 bg-light border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 font-weight-bold text-dark"><i class="fa fa-reply-all text-warning mr-2"></i> Purchase Returns to this Supplier</h5>
+            <a href="{{ route('admin.purchase-returns.create', ['supplier_id' => $supplier->id]) }}" class="btn btn-outline-warning btn-xs font-weight-bold text-dark">
+                <i class="fa fa-plus mr-1"></i> Add Return
+            </a>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="text-dark font-weight-bold" style="width: 110px;">Return Date</th>
+                            <th class="text-dark font-weight-bold" style="width: 150px;">Return #</th>
+                            <th class="text-dark font-weight-bold">Products Returned</th>
+                            <th class="text-right text-dark font-weight-bold" style="width: 130px;">Total Returned</th>
+                            <th class="text-right text-dark font-weight-bold" style="width: 130px;">Cash Refund</th>
+                            <th class="text-right text-dark font-weight-bold" style="width: 130px;">Due Adjusted</th>
+                            <th class="text-center text-dark font-weight-bold" style="width: 110px;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($supplier->purchaseReturns as $ret)
+                            <tr>
+                                <td class="font-roboto font-weight-bold">{{ $ret->return_date->format('M d, Y') }}</td>
+                                <td class="font-roboto font-weight-bold">
+                                    <a href="{{ route('admin.purchase-returns.show', $ret) }}" class="text-primary">
+                                        {{ $ret->return_number ?: ('PR-#'.$ret->id) }}
+                                    </a>
+                                    @if($ret->purchase)
+                                        <div class="small text-muted">PO: {{ $ret->purchase->invoice_number ?: ('#'.$ret->purchase->id) }}</div>
+                                    @endif
+                                </td>
+                                <td>
+                                    <span class="text-dark font-weight-bold">
+                                        <i class="fa fa-cubes text-muted mr-1"></i> {{ $ret->items->count() }} {{ \Illuminate\Support\Str::plural('Item', $ret->items->count()) }}
+                                        <small class="text-muted">({{ $ret->items->sum('quantity') }} pcs)</small>
+                                    </span>
+                                    @if($ret->notes)
+                                        <div class="small text-muted">{{ $ret->notes }}</div>
+                                    @endif
+                                </td>
+                                <td class="text-right font-roboto font-weight-bold">{!! theMoney($ret->total_amount) !!}</td>
+                                <td class="text-right font-roboto text-success">{!! $ret->refund_amount > 0 ? theMoney($ret->refund_amount) : '—' !!}</td>
+                                <td class="text-right font-roboto font-weight-bold text-primary">{!! $ret->due_adjusted > 0 ? theMoney($ret->due_adjusted) : '—' !!}</td>
+                                <td class="text-center">
+                                    <a href="{{ route('admin.purchase-returns.show', $ret) }}" class="btn btn-outline-info btn-xs" title="View Return">
+                                        <i class="fa fa-eye"></i>
+                                    </a>
+                                    <a href="{{ route('admin.purchase-returns.edit', $ret) }}" class="btn btn-outline-warning btn-xs" title="Edit Return">
+                                        <i class="fa fa-edit"></i>
+                                    </a>
+                                    <form action="{{ route('admin.purchase-returns.destroy', $ret) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this purchase return? Stock, supplier due, and accounting ledger will be reverted.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-outline-danger btn-xs" title="Delete Return">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">No purchase returns recorded for this supplier yet.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -268,6 +360,7 @@
 <style>
     .border-left-primary { border-left: 4px solid #6366f1 !important; }
     .border-left-info    { border-left: 4px solid #06b6d4 !important; }
+    .border-left-warning { border-left: 4px solid #f59e0b !important; }
     .border-left-danger  { border-left: 4px solid #ef4444 !important; }
     .badge-light-primary { background-color: rgba(99, 102, 241, 0.12); }
 

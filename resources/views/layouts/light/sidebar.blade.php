@@ -122,6 +122,14 @@
                     </li>
 
                     <li>
+                        <a class="nav-link menu-title link-nav {{ request()->is('admin/purchase-returns*') ? 'active' : '' }}"
+                            href="{{ route('admin.purchase-returns.index') }}">
+                            <i data-feather="rotate-ccw"></i>
+                            <span>Purchase Returns</span>
+                        </a>
+                    </li>
+
+                    <li>
                         <a class="nav-link menu-title link-nav {{ request()->is('admin/suppliers*') ? 'active' : '' }}"
                             href="{{ route('admin.suppliers.index') }}">
                             <i data-feather="users"> </i>

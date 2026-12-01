@@ -22,9 +22,11 @@ class SupplierController extends Controller
     {
         abort_unless(request()->user()->is('admin'), 403);
 
-        $suppliers = Supplier::withCount('purchases')
+        $suppliers = Supplier::withCount(['purchases', 'purchaseReturns'])
             ->withSum('purchases', 'total_amount')
             ->withSum('purchases', 'paid_amount')
+            ->withSum('purchaseReturns', 'total_amount')
+            ->withSum('purchaseReturns', 'due_adjusted')
             ->latest('id')
             ->get();
 
@@ -72,6 +74,10 @@ class SupplierController extends Controller
 
         $supplier->load([
             'purchases.products',
+            'purchaseReturns' => fn ($q) => $q->latest('return_date')->latest('id'),
+            'purchaseReturns.items.product',
+            'purchaseReturns.refundAccount',
+            'purchaseReturns.purchase',
             'purchasePayments' => fn ($q) => $q->latest('payment_date')->latest('id'),
             'purchasePayments.account',
             'purchasePayments.purchase',
@@ -245,8 +251,8 @@ class SupplierController extends Controller
     {
         abort_unless(request()->user()->is('admin'), 403);
 
-        if ($supplier->purchases()->exists() || $supplier->purchasePayments()->exists()) {
-            return back()->with('danger', 'Cannot delete supplier with existing purchases or payments. You can deactivate the supplier instead.');
+        if ($supplier->purchases()->exists() || $supplier->purchasePayments()->exists() || $supplier->purchaseReturns()->exists()) {
+            return back()->with('danger', 'Cannot delete supplier with existing purchases, purchase returns, or payments. You can deactivate the supplier instead.');
         }
 
         $supplier->delete();

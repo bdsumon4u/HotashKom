@@ -9,9 +9,11 @@ use App\Models\Account;
 use App\Models\JournalEntry;
 use App\Models\Purchase;
 use App\Models\PurchasePayment;
+use App\Models\PurchaseReturn;
 use App\Models\Supplier;
 use App\Models\TransactionCategory;
 use App\Services\AccountingService;
+use App\Services\PurchaseReturnService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -379,6 +381,11 @@ class AccountingTransactionController extends Controller
                 ->with('info', 'This transaction was automatically created by Purchase #'.$entry->source_id.'. Please edit the purchase to synchronize the ledger.');
         }
 
+        if ($entry->source_type === PurchaseReturn::class && $entry->source_id) {
+            return redirect()->route('admin.purchase-returns.edit', $entry->source_id)
+                ->with('info', 'This transaction was automatically created by Purchase Return #'.$entry->source_id.'. Please edit the purchase return to synchronize stock and ledger.');
+        }
+
         if ($entry->source_type === Supplier::class || $entry->source_type === PurchasePayment::class) {
             return redirect()->route('admin.suppliers.index')
                 ->with('info', 'This transaction is linked to supplier payments. Please manage payments from the Suppliers section.');
@@ -417,7 +424,12 @@ class AccountingTransactionController extends Controller
 
         $entry = $transaction instanceof JournalEntry ? $transaction : JournalEntry::findOrFail($transaction);
 
-        if (in_array($entry->source_type, ['CourierPayout', 'Shipment', 'CourierReturn', 'StockAdjustment'], true) || count($entry->details ?? []) > 0) {
+        if (in_array($entry->source_type, ['CourierPayout', 'Shipment', 'CourierReturn', 'StockAdjustment', PurchaseReturn::class], true) || count($entry->details ?? []) > 0) {
+            if ($entry->source_type === PurchaseReturn::class && $entry->source_id) {
+                return redirect()->route('admin.purchase-returns.edit', $entry->source_id)
+                    ->with('danger', 'Purchase return journal entries must be edited from the Purchase Return page.');
+            }
+
             return redirect()->route('admin.accounting.movements.show', $entry)
                 ->with('danger', 'Multi-legged itemized movement/settlement vouchers cannot be modified with the simple transaction form.');
         }
@@ -490,6 +502,10 @@ class AccountingTransactionController extends Controller
                     $supplier = $payment->supplier;
                     $payment->delete();
                     $supplier?->recalculateDue();
+                }
+            } elseif ($entry->source_type === PurchaseReturn::class && $entry->source_id) {
+                if ($purchaseReturn = PurchaseReturn::find($entry->source_id)) {
+                    app(PurchaseReturnService::class)->delete($purchaseReturn, deleteLinkedJournalEntry: false);
                 }
             } elseif ($entry->source_type === Supplier::class && $entry->source_id) {
                 $supplier = Supplier::find($entry->source_id);

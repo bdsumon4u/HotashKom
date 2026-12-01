@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Account;
 use App\Models\JournalEntry;
+use App\Models\PurchaseReturn;
 use App\Models\TransactionCategory;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -142,6 +143,7 @@ final class AccountingService
                 'entry_date' => $entryDate->format('Y-m-d'),
                 'reference' => $header['reference'] ?? $journalEntry->reference,
                 'description' => $header['description'] ?? $journalEntry->description,
+                'details' => array_key_exists('details', $header) ? $header['details'] : $journalEntry->details,
             ]);
 
             $journalEntry->items()->delete();
@@ -363,6 +365,7 @@ final class AccountingService
                     'journal_entries.reference',
                     'journal_entries.description as entry_description',
                     'journal_entries.source_type',
+                    'journal_entries.source_id',
                     'journal_entry_items.notes',
                     'journal_entry_items.debit',
                     'journal_entry_items.credit',
@@ -930,6 +933,85 @@ final class AccountingService
                     'notes' => 'Inventory asset reduced for stock write-off',
                 ],
             ]
+        );
+    }
+
+    /**
+     * Get or create the 'Accounts Payable (Supplier Dues)' liability account.
+     */
+    public function getAccountsPayableAccount(): Account
+    {
+        return Account::where('code', '2001')
+            ->orWhere('type', Account::TYPE_LIABILITY)
+            ->first() ?? Account::firstOrCreate(
+                ['code' => '2001'],
+                [
+                    'name' => 'Accounts Payable (Supplier Dues)',
+                    'type' => Account::TYPE_LIABILITY,
+                    'is_system' => true,
+                    'is_active' => true,
+                ]
+            );
+    }
+
+    /**
+     * Sync double-entry Journal Entry for a Purchase Return to a supplier.
+     * Credits Inventory (#1004) for total return value, and Debits Cash/Bank (for refund)
+     * and/or Accounts Payable (#2001) (for supplier due reduction).
+     *
+     * @param  array<int, array<string, int|float|string|null>>  $details
+     */
+    public function syncPurchaseReturnJournalEntry(PurchaseReturn $purchaseReturn, array $details): JournalEntry
+    {
+        $purchaseReturn->loadMissing(['supplier', 'refundAccount']);
+
+        $inventoryAccount = $this->getInventoryAccount();
+        $payableAccount = $this->getAccountsPayableAccount();
+
+        $totalAmount = (float) $purchaseReturn->total_amount;
+        $refundAmount = (float) $purchaseReturn->refund_amount;
+        $dueAdjusted = (float) $purchaseReturn->due_adjusted;
+        $supplierName = $purchaseReturn->supplier?->name ?? 'Supplier';
+        $returnNumber = $purchaseReturn->return_number ?: ('PR-#'.$purchaseReturn->id);
+
+        $journalItems = [];
+
+        if ($refundAmount > 0 && $purchaseReturn->refund_account_id) {
+            $journalItems[] = [
+                'account_id' => (int) $purchaseReturn->refund_account_id,
+                'debit' => $refundAmount,
+                'credit' => 0,
+                'notes' => 'Cash/Bank refund received from '.$supplierName.' ('.$returnNumber.')',
+            ];
+        }
+
+        if ($dueAdjusted > 0) {
+            $journalItems[] = [
+                'account_id' => $payableAccount->id,
+                'debit' => $dueAdjusted,
+                'credit' => 0,
+                'notes' => 'Supplier payable reduced: '.$supplierName.' ('.$returnNumber.')',
+            ];
+        }
+
+        $journalItems[] = [
+            'account_id' => $inventoryAccount->id,
+            'debit' => 0,
+            'credit' => $totalAmount,
+            'notes' => 'Purchased goods returned to '.$supplierName.' ('.$returnNumber.')',
+        ];
+
+        return $this->syncSourceJournalEntry(
+            PurchaseReturn::class,
+            (int) $purchaseReturn->id,
+            [
+                'entry_date' => $purchaseReturn->return_date?->toDateString() ?? now()->toDateString(),
+                'reference' => $purchaseReturn->reference ?: $returnNumber,
+                'description' => 'Purchase Return '.$returnNumber.' to '.$supplierName,
+                'details' => $details,
+                'admin_id' => $purchaseReturn->admin_id,
+            ],
+            $journalItems
         );
     }
 }

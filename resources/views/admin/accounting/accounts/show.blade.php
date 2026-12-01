@@ -296,7 +296,11 @@
                                     <tr>
                                         <td class="font-roboto font-weight-bold text-muted">{{ $txn['date'] }}</td>
                                         <td>
-                                            @if($txn['source_type'] && str_ends_with($txn['source_type'], 'Movement'))
+                                            @if($txn['source_type'] === \App\Models\PurchaseReturn::class && $txn['source_id'])
+                                                <a href="{{ route('admin.purchase-returns.show', $txn['source_id']) }}" class="font-roboto font-weight-bold text-primary">
+                                                    {{ $txn['entry_number'] ?? ('#' . $txn['journal_entry_id']) }}
+                                                </a>
+                                            @elseif($txn['source_type'] && str_ends_with($txn['source_type'], 'Movement'))
                                                 <a href="{{ route('admin.accounting.movements.show', $txn['journal_entry_id']) }}" class="font-roboto font-weight-bold text-primary">
                                                     {{ $txn['entry_number'] ?? ('#' . $txn['journal_entry_id']) }}
                                                 </a>
