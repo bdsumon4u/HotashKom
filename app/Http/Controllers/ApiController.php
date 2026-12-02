@@ -28,6 +28,10 @@ class ApiController extends Controller
         }
 
         foreach ($data as $field => $value) {
+            if ($field === '_token') {
+                continue;
+            }
+
             longCookie($field, $value);
         }
 

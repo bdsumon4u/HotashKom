@@ -861,6 +861,7 @@ $selectedOptionIds = $selectedProduct->options->pluck('id')->toArray();
                 navigator.sendBeacon(
                     "/save-checkout-progress",
                     new Blob([JSON.stringify({
+                        _token: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || window._csrfToken || '',
                         name: firstNameEl.value,
                         phone: phoneEl.value,
                         address: addressEl.value,

@@ -846,7 +846,9 @@
                 return;
             }
 
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || window._csrfToken || '';
             const payload = {
+                _token: csrfToken,
                 name: getFieldValue('[name="name"]'),
                 phone: phone,
                 address: getFieldValue('[name="address"]'),
@@ -861,7 +863,10 @@
                 fetch(endpoint, {
                     method: 'POST',
                     body,
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
                     keepalive: true,
                 }).catch(() => {});
             }
