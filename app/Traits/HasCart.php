@@ -81,13 +81,13 @@ trait HasCart
                 'event' => 'add_to_cart',
                 'ecommerce' => [
                     'currency' => 'BDT',
-                    'value' => $retailPrice,
+                    'value' => $product->selling_price,
                     'items' => [
                         [
                             'item_id' => $product->id,
                             'item_name' => $product->varName,
                             'item_category' => $product->category,
-                            'price' => $retailPrice,
+                            'price' => $product->selling_price,
                             'quantity' => $quantity,
                         ],
                     ],
