@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ContactTrackingController;
 use App\Http\Controllers\Api\ImageController;
 use App\Http\Controllers\Api\LivewireCheckoutController;
 use App\Http\Controllers\Api\MenuItemSortController;
+use App\Http\Controllers\Api\MigrationExportController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\PurchaseController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Api\ResellerController;
 use App\Http\Controllers\Api\ResellerOrderController;
 use App\Http\Controllers\Api\StorefrontController;
 use App\Http\Controllers\Api\ViewContentTrackingController;
+use App\Http\Middleware\VerifyMigrationExportAuth;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -69,6 +71,11 @@ Route::group(['as' => 'api.'], function (): void {
     Route::post('resellers/{id}/toggle-verify', [ResellerController::class, 'toggleVerify'])->name('resellers.toggle-verify');
     Route::post('reseller/orders/place', [ResellerOrderController::class, 'placeOrder'])
         ->name('api.reseller.orders.place');
+
+    Route::prefix('migration')->name('migration.')->middleware(VerifyMigrationExportAuth::class)->group(function (): void {
+        Route::get('manifest', [MigrationExportController::class, 'manifest'])->name('manifest');
+        Route::get('media', [MigrationExportController::class, 'media'])->name('media');
+    });
 
     // Storefront API (for Stylon Next.js frontend)
     Route::prefix('storefront')->name('storefront.')->middleware('response.cache')->group(function (): void {
