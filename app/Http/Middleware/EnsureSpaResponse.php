@@ -36,9 +36,17 @@ final class EnsureSpaResponse
             $response->headers->set('X-Accel-Buffering', 'no');
         }
 
-        // For all GET requests (potential SPA navigation), add timeout protection headers
-        if ($request->isMethod('GET') && ! $request->expectsJson()) {
-            // Ensure response is sent quickly to prevent Cloudflare timeouts
+        // For HTML GET responses, prevent reverse proxies (Varnish/Cloudflare) and browsers
+        // from caching dynamic HTML containing per-session CSRF tokens and Livewire snapshots.
+        $contentType = (string) $response->headers->get('Content-Type', '');
+        $cacheControl = (string) $response->headers->get('Cache-Control', '');
+        $isHtmlResponse = $contentType === '' || str_contains($contentType, 'text/html');
+
+        if ($request->isMethod('GET') && ! $request->expectsJson() && $isHtmlResponse && ! str_contains($cacheControl, 'public')) {
+            $response->headers->set('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0, private');
+            $response->headers->set('Pragma', 'no-cache');
+            $response->headers->set('Expires', '0');
+            $response->headers->set('X-Accel-Expires', '0');
             $response->headers->set('X-Content-Type-Options', 'nosniff');
         }
 

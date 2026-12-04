@@ -972,6 +972,26 @@
         <!-- site__footer / end -->
     </div><!-- site / end -->
     @livewireScripts
+    <script data-navigate-once>
+        if (!window.__livewire419HandlerRegistered) {
+            window.__livewire419HandlerRegistered = true;
+            document.addEventListener('livewire:init', () => {
+                Livewire.hook('request', ({ fail }) => {
+                    fail(({ status, preventDefault }) => {
+                        if (status === 419) {
+                            preventDefault();
+                            const now = Date.now();
+                            const lastReload = Number(sessionStorage.getItem('lw_419_reload') || 0);
+                            if (now - lastReload > 5000) {
+                                sessionStorage.setItem('lw_419_reload', String(now));
+                                window.location.reload();
+                            }
+                        }
+                    });
+                });
+            });
+        }
+    </script>
     @include('layouts.yellow.js')
     {{-- Defer xzoom scripts - only needed on product detail pages, not critical for initial render --}}
     <script src="{{ asset('strokya/vendor/xzoom/xzoom.min.js') }}" defer></script>
