@@ -123,6 +123,16 @@ class StoreMigrationExporter
             'leads',
             'reviews',
             'users',
+            'admins',
+            'wallets',
+            'transactions',
+            'transfers',
+            'reseller_affiliates',
+            'affiliate_commissions',
+            'investors',
+            'investments',
+            'investment_installments',
+            'suppliers',
             'orders',
             'order_notes',
         ] as $table) {
@@ -184,7 +194,17 @@ class StoreMigrationExporter
         $ratings = $this->rows('ratings');
         $seo = $this->rows('seo');
 
-        $users = $includeOrders ? $this->rows('users') : [];
+        $users = $this->rows('users');
+        $admins = $this->rows('admins');
+        $wallets = $this->rows('wallets', decodeJson: ['meta']);
+        $transactions = $this->rows('transactions', decodeJson: ['meta']);
+        $transfers = $this->rows('transfers', decodeJson: ['extra']);
+        $resellerAffiliates = $this->rows('reseller_affiliates');
+        $affiliateCommissions = $this->rows('affiliate_commissions');
+        $investors = $this->rows('investors');
+        $investments = $this->rows('investments');
+        $investmentInstallments = $this->rows('investment_installments');
+        $suppliers = $this->rows('suppliers');
         $orders = $includeOrders ? $this->rows('orders', decodeJson: ['products', 'data', 'tracking', 'courier_report']) : [];
         $orderNotes = $includeOrders ? $this->rows('order_notes') : [];
 
@@ -233,6 +253,16 @@ class StoreMigrationExporter
                     'reviews' => count($reviews),
                     'seo' => count($seo),
                     'users' => count($users),
+                    'admins' => count($admins),
+                    'wallets' => count($wallets),
+                    'transactions' => count($transactions),
+                    'transfers' => count($transfers),
+                    'reseller_affiliates' => count($resellerAffiliates),
+                    'affiliate_commissions' => count($affiliateCommissions),
+                    'investors' => count($investors),
+                    'investments' => count($investments),
+                    'investment_installments' => count($investmentInstallments),
+                    'suppliers' => count($suppliers),
                     'orders' => count($orders),
                     'order_notes' => count($orderNotes),
                     'media' => count($media),
@@ -264,6 +294,16 @@ class StoreMigrationExporter
             'ratings' => $ratings,
             'seo' => $seo,
             'users' => $users,
+            'admins' => $admins,
+            'wallets' => $wallets,
+            'transactions' => $transactions,
+            'transfers' => $transfers,
+            'reseller_affiliates' => $resellerAffiliates,
+            'affiliate_commissions' => $affiliateCommissions,
+            'investors' => $investors,
+            'investments' => $investments,
+            'investment_installments' => $investmentInstallments,
+            'suppliers' => $suppliers,
             'orders' => $orders,
             'order_notes' => $orderNotes,
             'media' => $media,
@@ -366,8 +406,19 @@ class StoreMigrationExporter
 
             $counts['seo'] = $this->streamTableSection($bodyHandle, 'seo', 'seo', onRow: fn (array $r) => $collectMedia('seo', $r));
 
+            $counts['users'] = $this->streamTableSection($bodyHandle, 'users', 'users', onRow: fn (array $r) => $collectMedia('users', $r));
+            $counts['admins'] = $this->streamTableSection($bodyHandle, 'admins', 'admins');
+            $counts['wallets'] = $this->streamTableSection($bodyHandle, 'wallets', 'wallets', decodeJson: ['meta']);
+            $counts['transactions'] = $this->streamTableSection($bodyHandle, 'transactions', 'transactions', decodeJson: ['meta']);
+            $counts['transfers'] = $this->streamTableSection($bodyHandle, 'transfers', 'transfers', decodeJson: ['extra']);
+            $counts['reseller_affiliates'] = $this->streamTableSection($bodyHandle, 'reseller_affiliates', 'reseller_affiliates');
+            $counts['affiliate_commissions'] = $this->streamTableSection($bodyHandle, 'affiliate_commissions', 'affiliate_commissions');
+            $counts['investors'] = $this->streamTableSection($bodyHandle, 'investors', 'investors');
+            $counts['investments'] = $this->streamTableSection($bodyHandle, 'investments', 'investments');
+            $counts['investment_installments'] = $this->streamTableSection($bodyHandle, 'investment_installments', 'investment_installments');
+            $counts['suppliers'] = $this->streamTableSection($bodyHandle, 'suppliers', 'suppliers');
+
             if ($includeOrders) {
-                $counts['users'] = $this->streamTableSection($bodyHandle, 'users', 'users', onRow: fn (array $r) => $collectMedia('users', $r));
                 $counts['orders'] = $this->streamTableSection(
                     $bodyHandle,
                     'orders',
@@ -377,7 +428,6 @@ class StoreMigrationExporter
                 );
                 $counts['order_notes'] = $this->streamTableSection($bodyHandle, 'order_notes', 'order_notes');
             } else {
-                $counts['users'] = $this->writeEmptySection($bodyHandle, 'users');
                 $counts['orders'] = $this->writeEmptySection($bodyHandle, 'orders');
                 $counts['order_notes'] = $this->writeEmptySection($bodyHandle, 'order_notes');
             }
