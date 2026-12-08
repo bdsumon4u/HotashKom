@@ -3,8 +3,11 @@
 @section('title', 'Account Ledger: ' . $account->name)
 
 @push('css')
-    <link rel="stylesheet" type="text/css" href="{{ asset('assets/css/daterangepicker.css') }}">
+    <link rel="stylesheet" type="text/css" href="{{ asset('assets/css/daterange-picker.css') }}">
     <style>
+        .daterangepicker {
+            border: 2px solid #d7d7d7 !important;
+        }
         .kpi-card {
             border: 1px solid #e2e8f0;
             border-radius: 8px;
@@ -108,9 +111,9 @@
 @section('breadcrumb-right')
     <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
         <!-- Date range picker filter -->
-        <div id="reportrange" class="form-control d-flex align-items-center justify-content-between" style="cursor: pointer; min-width: 230px; background: #fff; font-size: 13px;">
+        <div id="reportrange" class="form-control form-control-sm d-flex align-items-center justify-content-between" style="cursor: pointer; width: auto; min-width: 240px; background: #fff; font-size: 13px;">
             <i class="fa fa-calendar text-primary mr-2"></i>
-            <span class="flex-grow-1 text-center font-weight-bold"></span>
+            <span class="flex-grow-1 text-center font-weight-bold text-nowrap"></span>
             <i class="fa fa-angle-down text-muted ml-2"></i>
         </div>
 
