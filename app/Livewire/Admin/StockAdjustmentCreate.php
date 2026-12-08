@@ -167,19 +167,27 @@ class StockAdjustmentCreate extends Component
 
         DB::transaction(function () use ($accountingService, $productStockService): void {
             $totalCost = $this->total_purchase_cost;
-            $itemsSummaryList = [];
+            $details = [];
             $stockChanges = [];
 
             foreach ($this->items as $item) {
                 $productId = (int) $item['product_id'];
-                $stockChanges[$productId] = ($stockChanges[$productId] ?? 0) - (int) $item['quantity'];
+                $quantity = (int) $item['quantity'];
+                $purchasePrice = (float) $item['price'];
 
-                $itemsSummaryList[] = $item['name'].' (x'.$item['quantity'].')';
+                $stockChanges[$productId] = ($stockChanges[$productId] ?? 0) - $quantity;
+
+                $details[] = [
+                    'product_id' => $productId,
+                    'product_name' => $item['name'],
+                    'sku' => $item['sku'] ?: null,
+                    'quantity' => $quantity,
+                    'purchase_price' => $purchasePrice,
+                    'line_purchase_total' => round($purchasePrice * $quantity, 2),
+                ];
             }
 
             $productStockService->adjust($stockChanges);
-
-            $itemsSummary = implode(', ', $itemsSummaryList);
 
             // 2. Record double-entry Journal Entry: Debit Expense/Equity, Credit Inventory (#1004)
             $accountingService->recordStockAdjustment([
@@ -188,7 +196,7 @@ class StockAdjustmentCreate extends Component
                 'debit_account_id' => (int) $this->debit_account_id,
                 'total_purchase_cost' => $totalCost,
                 'notes' => $this->notes ?: null,
-                'items_summary' => $itemsSummary,
+                'details' => $details,
             ]);
 
             $debitAccount = Account::find($this->debit_account_id);

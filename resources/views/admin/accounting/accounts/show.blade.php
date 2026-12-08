@@ -299,12 +299,8 @@
                                     <tr>
                                         <td class="font-roboto font-weight-bold text-muted">{{ $txn['date'] }}</td>
                                         <td>
-                                            @if($txn['source_type'] === \App\Models\PurchaseReturn::class && $txn['source_id'])
-                                                <a href="{{ route('admin.purchase-returns.show', $txn['source_id']) }}" class="font-roboto font-weight-bold text-primary">
-                                                    {{ $txn['entry_number'] ?? ('#' . $txn['journal_entry_id']) }}
-                                                </a>
-                                            @elseif($txn['source_type'] && str_ends_with($txn['source_type'], 'Movement'))
-                                                <a href="{{ route('admin.accounting.movements.show', $txn['journal_entry_id']) }}" class="font-roboto font-weight-bold text-primary">
+                                            @if(!empty($txn['details_url']))
+                                                <a href="{{ $txn['details_url'] }}" class="font-roboto font-weight-bold text-primary">
                                                     {{ $txn['entry_number'] ?? ('#' . $txn['journal_entry_id']) }}
                                                 </a>
                                             @else
@@ -314,8 +310,11 @@
                                         <td class="text-muted font-roboto small">{{ $txn['reference'] ?? '—' }}</td>
                                         <td>
                                             <div class="font-weight-bold text-dark">{{ $txn['description'] ?: 'Transaction' }}</div>
-                                            @if($txn['notes'])
+                                            @if($txn['notes'] && $txn['notes'] !== $txn['description'])
                                                 <div class="text-muted small">{{ $txn['notes'] }}</div>
+                                            @endif
+                                            @if(!empty($txn['details_url']))
+                                                <a href="{{ $txn['details_url'] }}" class="btn btn-outline-primary btn-xs mt-1 no-print">Details</a>
                                             @endif
                                         </td>
                                         <td>

@@ -208,17 +208,23 @@
                                             <td class="font-roboto font-weight-bold text-dark">{{ \Carbon\Carbon::parse($item->entry_date)->format('M d, Y') }}</td>
                                             <td class="font-roboto small text-primary font-weight-bold">{{ $item->entry_number }}</td>
                                             <td>
+                                                @php
+                                                    $cleanLedgerNote = \App\Models\JournalEntry::cleanDescription(
+                                                        $item->notes ?: ($item->entry_description ?: '—'),
+                                                        $item->source_type
+                                                    );
+                                                    $ledgerDetailsUrl = \App\Models\JournalEntry::resolveDetailsUrl(
+                                                        $item->source_type,
+                                                        $item->source_id ? (int) $item->source_id : null,
+                                                        (int) $item->journal_entry_id,
+                                                        !empty($item->payment_supplier_id) ? (int) $item->payment_supplier_id : null
+                                                    );
+                                                @endphp
                                                 <div class="font-weight-500 text-dark">
-                                                    @if(in_array($item->source_type, ['Shipment', 'CourierReturn', 'CourierPayout'], true))
-                                                        {{ \Illuminate\Support\Str::before($item->notes ?: ($item->entry_description ?: '—'), ' [') }}
-                                                    @else
-                                                        {{ $item->notes ?: ($item->entry_description ?: '—') }}
-                                                    @endif
+                                                    {{ $cleanLedgerNote ?: '—' }}
                                                 </div>
-                                                @if(in_array($item->source_type, ['Shipment', 'CourierReturn', 'CourierPayout'], true))
-                                                    <a href="{{ route('admin.accounting.movements.show', $item->journal_entry_id) }}" class="btn btn-outline-primary btn-xs mt-1">Details</a>
-                                                @elseif($item->source_type === \App\Models\PurchaseReturn::class && $item->source_id)
-                                                    <a href="{{ route('admin.purchase-returns.show', $item->source_id) }}" class="btn btn-outline-warning btn-xs mt-1 text-dark">View Return</a>
+                                                @if($ledgerDetailsUrl)
+                                                    <a href="{{ $ledgerDetailsUrl }}" class="btn btn-outline-primary btn-xs mt-1">Details</a>
                                                 @endif
                                                 @if($item->reference)
                                                     <span class="badge badge-light border text-muted mt-1">Ref: {{ $item->reference }}</span>

@@ -31,7 +31,8 @@ class AccountingMovementController extends Controller
         if ($details === null) {
             $legacyNotes = $journalEntry->items
                 ->first(fn ($item) => preg_match('/\[(.*)\]\s*$/u', (string) $item->notes) === 1)
-                ?->notes;
+                ?->notes
+                ?? (preg_match('/\[(.*)\]\s*$/u', (string) $journalEntry->description) === 1 ? $journalEntry->description : null);
 
             if (preg_match('/\[(.*)\]\s*$/u', (string) $legacyNotes, $summaryMatch) === 1) {
                 preg_match_all('/(.+?) \(x(\d+)\)(?:, |$)/u', $summaryMatch[1], $productMatches, PREG_SET_ORDER);

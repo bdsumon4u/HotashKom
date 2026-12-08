@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Account;
 use App\Models\JournalEntry;
+use App\Models\PurchasePayment;
 use App\Models\PurchaseReturn;
 use App\Models\TransactionCategory;
 use Carbon\Carbon;
@@ -356,6 +357,10 @@ final class AccountingService
             $items = DB::table('journal_entry_items')
                 ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_items.journal_entry_id')
                 ->leftJoin('transaction_categories', 'transaction_categories.id', '=', 'journal_entry_items.category_id')
+                ->leftJoin('purchase_payments', function ($join): void {
+                    $join->on('purchase_payments.id', '=', 'journal_entries.source_id')
+                        ->where('journal_entries.source_type', '=', PurchasePayment::class);
+                })
                 ->where('journal_entry_items.account_id', $account->id)
                 ->whereBetween('journal_entries.entry_date', [$startDate->toDateString(), $endDate->toDateString()])
                 ->select([
@@ -366,6 +371,7 @@ final class AccountingService
                     'journal_entries.description as entry_description',
                     'journal_entries.source_type',
                     'journal_entries.source_id',
+                    'purchase_payments.supplier_id as payment_supplier_id',
                     'journal_entry_items.notes',
                     'journal_entry_items.debit',
                     'journal_entry_items.credit',
@@ -890,7 +896,8 @@ final class AccountingService
      *     total_purchase_cost: float,
      *     notes?: ?string,
      *     reference?: ?string,
-     *     items_summary?: ?string
+     *     items_summary?: ?string,
+     *     details?: array<int, array<string, int|float|string|null>>
      * }  $data
      */
     public function recordStockAdjustment(array $data): JournalEntry
@@ -918,13 +925,14 @@ final class AccountingService
                 'reference' => $data['reference'] ?? null,
                 'description' => $description,
                 'source_type' => 'StockAdjustment',
+                'details' => $data['details'] ?? null,
             ],
             [
                 [
                     'account_id' => $debitAccount->id,
                     'debit' => $totalCost,
                     'credit' => 0,
-                    'notes' => 'Stock write-off: '.$reasonText.(! empty($data['items_summary']) ? ' ['.$data['items_summary'].']' : ''),
+                    'notes' => 'Stock write-off: '.$reasonText,
                 ],
                 [
                     'account_id' => $inventoryAccount->id,

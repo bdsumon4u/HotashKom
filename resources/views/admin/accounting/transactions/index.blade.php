@@ -82,12 +82,12 @@
                                 <td class="font-roboto font-weight-bold text-dark">{{ $entry->entry_date->format('M d, Y') }}</td>
                                 <td class="font-roboto small text-primary font-weight-bold">{{ $entry->entry_number }}</td>
                                 <td>
-                                    <div class="text-dark font-weight-500">{{ $entry->description ?? '—' }}</div>
+                                    <div class="text-dark font-weight-500">{{ \App\Models\JournalEntry::cleanDescription($entry->description, $entry->source_type) ?: '—' }}</div>
                                     <div class="d-flex align-items-center flex-wrap mt-1" style="gap: 4px;">
                                         @if($entry->reference)
                                             <span class="badge badge-light border text-muted">Ref: {{ $entry->reference }}</span>
                                         @endif
-                                        @if(in_array($entry->source_type, ['Shipment', 'CourierReturn', 'CourierPayout'], true))
+                                        @if(in_array($entry->source_type, ['Shipment', 'CourierReturn', 'CourierPayout', 'StockAdjustment'], true))
                                             <a href="{{ route('admin.accounting.movements.show', $entry) }}" class="badge badge-light-primary text-primary border">View products</a>
                                         @endif
                                         @if($entry->source_type === \App\Models\Purchase::class && $entry->source_id)

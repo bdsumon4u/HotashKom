@@ -346,9 +346,12 @@
                                             </a>
                                         </td>
                                         <td>
-                                            <div class="font-weight-bold text-dark">{{ $row['description'] }}</div>
+                                            <div class="font-weight-bold text-dark">{{ \App\Models\JournalEntry::cleanDescription($row['description'], 'StockAdjustment') }}</div>
                                             @if($row['notes'])
-                                                <div class="text-muted small">{{ $row['notes'] }}</div>
+                                                @php $cleanAdjNote = \App\Models\JournalEntry::cleanDescription($row['notes'], 'StockAdjustment'); @endphp
+                                                @if($cleanAdjNote)
+                                                    <div class="text-muted small">{{ $cleanAdjNote }}</div>
+                                                @endif
                                             @endif
                                         </td>
                                         <td>

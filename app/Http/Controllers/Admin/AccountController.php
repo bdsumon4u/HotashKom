@@ -6,7 +6,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
+use App\Models\JournalEntry;
 use App\Models\JournalEntryItem;
+use App\Models\PurchasePayment;
 use App\Services\AccountingService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -134,6 +136,16 @@ class AccountController extends Controller
             ->select('journal_entry_items.*')
             ->get();
 
+        $paymentSourceIds = $items
+            ->filter(fn (JournalEntryItem $item): bool => $item->journalEntry?->source_type === PurchasePayment::class && $item->journalEntry?->source_id)
+            ->map(fn (JournalEntryItem $item): int => (int) $item->journalEntry->source_id)
+            ->unique()
+            ->all();
+
+        $paymentSuppliers = $paymentSourceIds !== []
+            ? PurchasePayment::whereIn('id', $paymentSourceIds)->pluck('supplier_id', 'id')
+            : collect();
+
         // Build transactions with running balance
         $runningBalance = $openingBalance;
         $totalDebit = 0.0;
@@ -152,17 +164,24 @@ class AccountController extends Controller
                 $runningBalance += ($credit - $debit);
             }
 
+            $sourceType = $item->journalEntry?->source_type;
+            $sourceId = $item->journalEntry?->source_id ? (int) $item->journalEntry->source_id : null;
+            $supplierId = $sourceType === PurchasePayment::class && $sourceId
+                ? ((int) ($paymentSuppliers->get($sourceId) ?? 0) ?: null)
+                : null;
+
             $transactions[] = [
                 'id' => $item->id,
                 'journal_entry_id' => $item->journal_entry_id,
                 'entry_number' => $item->journalEntry?->entry_number,
                 'date' => $item->journalEntry?->entry_date?->format('Y-m-d'),
                 'reference' => $item->journalEntry?->reference,
-                'description' => $item->journalEntry?->description,
-                'notes' => $item->notes,
+                'description' => JournalEntry::cleanDescription($item->journalEntry?->description, $sourceType),
+                'notes' => JournalEntry::cleanDescription($item->notes, $sourceType),
                 'category' => $item->category?->name,
-                'source_type' => $item->journalEntry?->source_type,
-                'source_id' => $item->journalEntry?->source_id,
+                'source_type' => $sourceType,
+                'source_id' => $sourceId,
+                'details_url' => JournalEntry::resolveDetailsUrl($sourceType, $sourceId, (int) $item->journal_entry_id, $supplierId),
                 'debit' => $debit,
                 'credit' => $credit,
                 'balance' => $runningBalance,
