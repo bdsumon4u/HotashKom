@@ -104,6 +104,7 @@ Options -Indexes
 
 # PHP 8.4 Handler
 <IfModule mime_module>
+AddHandler application/x-httpd-alt-php84___lsphp .php .php8 .phtml
     AddHandler application/x-httpd-alt-php84 .php .php8 .phtml
-    AddHandler application/x-httpd-alt-php84___lsphp .php .php8 .phtml
+    AddHandler application/x-httpd-ea-php84 .php .php8 .phtml
 </IfModule>
