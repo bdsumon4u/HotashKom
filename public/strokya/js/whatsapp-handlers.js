@@ -125,7 +125,7 @@
         if (href.indexOf('wa.me') !== -1 || href.indexOf('api.whatsapp.com') !== -1 || href.indexOf('whatsapp://') !== -1) {
             return 'whatsapp';
         }
-        if (href.indexOf('m.me') !== -1 || href.indexOf('messenger') !== -1 || href.indexOf('facebook') !== -1) {
+        if (href.indexOf('m.me') !== -1 || href.indexOf('messenger') !== -1 || href.indexOf('facebook.com/messages') !== -1) {
             return 'messenger';
         }
         if (href.indexOf('tel:') === 0) {
@@ -137,8 +137,12 @@
     // ─── Global Event Delegation click listener ─────────────────────────────────
 
     document.addEventListener('click', function (e) {
+        if (e.isTrusted === false) {
+            return;
+        }
+
         var anchor = e.target.closest('a');
-        if (!anchor) {
+        if (!anchor || anchor.hasAttribute('data-whatsapp-fallback')) {
             return;
         }
 
@@ -180,6 +184,7 @@
                     var link = document.createElement('a');
                     link.href = finalUrl;
                     link.style.display = 'none';
+                    link.setAttribute('data-whatsapp-fallback', '1');
                     document.body.appendChild(link);
                     link.click();
                     setTimeout(function () {
