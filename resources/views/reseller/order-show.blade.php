@@ -237,7 +237,7 @@
                                 <table class="table table-sm table-borderless">
                                     <tr>
                                         <td><strong>Subtotal:</strong></td>
-                                        <td>{!! theMoney($retail = collect($order->products ?? [])->sum(function($product) { return ($product->retail_price ?? $product->price ?? 0) * ($product->quantity ?? 0); })) !!}</td>
+                                        <td>{!! theMoney($retail = collect($order->products ?? [])->sum(function($product) { return (float) ($product->retail_price ?? $product->price ?? 0) * (int) ($product->quantity ?? 0); })) !!}</td>
                                     </tr>
                                     <tr>
                                         <td><strong>Delivery Fee:</strong></td>
@@ -303,9 +303,9 @@
                                             @if($order->products && !empty($order->products))
                                                 @foreach($order->products as $product)
                                                     @php
-                                                        $buyPrice = $product->price ?? 0;
-                                                        $sellPrice = $product->retail_price ?? 0;
-                                                        $quantity = $product->quantity ?? 0;
+                                                        $buyPrice = (float) ($product->price ?? 0);
+                                                        $sellPrice = (float) ($product->retail_price ?? 0);
+                                                        $quantity = (int) ($product->quantity ?? 0);
                                                         $buyTotal = $buyPrice * $quantity;
                                                         $sellTotal = $sellPrice * $quantity;
                                                     @endphp

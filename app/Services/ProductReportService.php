@@ -66,14 +66,14 @@ final readonly class ProductReportService
                     if (isOninda() && ! config('app.resell')) {
                         // Fallback: if retail_price is not available, use wholesale total
                         return (isset($product['retail_price']) && $product['retail_price']) ?
-                            $product['retail_price'] * $product['quantity'] :
-                            $product['total'];
+                            (float) $product['retail_price'] * (int) ($product['quantity'] ?? 0) :
+                            (float) ($product['total'] ?? 0);
                     }
 
                     // Otherwise use wholesale amounts (original behavior)
-                    return $product['total'];
+                    return (float) ($product['total'] ?? 0);
                 }),
-                'purchase_cost' => (float) $item->sum(fn ($product): int|float => ((isset($product['purchase_price']) && $product['purchase_price']) ? $product['purchase_price'] : ($product['price'] ?? 0)) * $product['quantity']),
+                'purchase_cost' => (float) $item->sum(fn ($product): int|float => (float) ((isset($product['purchase_price']) && $product['purchase_price']) ? $product['purchase_price'] : ($product['price'] ?? 0)) * (int) ($product['quantity'] ?? 0)),
             ]])
             ->sortByDesc('quantity')
             ->all();

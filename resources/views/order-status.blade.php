@@ -74,9 +74,9 @@
                                                 <td><a
                                                         href="{{ route('products.show', $product->slug) }}">{{ $product->name }}</a>
                                                     × {{ $product->quantity }}</td>
-                                                <td>{!! theMoney($product->quantity * $product->price) !!}</td>
+                                                <td>{!! theMoney((int) ($product->quantity ?? 0) * (float) ($product->price ?? 0)) !!}</td>
                                                 @if(isOninda() && config('app.resell'))
-                                                <td>{!! theMoney($amount = $product->quantity * $product->retail_price) !!}</td>
+                                                <td>{!! theMoney($amount = (int) ($product->quantity ?? 0) * (float) ($product->retail_price ?? 0)) !!}</td>
                                                 @php($retail += (float) $amount)
                                                 @endif
                                             </tr>

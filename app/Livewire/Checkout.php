@@ -459,7 +459,7 @@ class Checkout extends Component
                     }
 
                     $productData = (new ProductResource($product))->toCartItem($quantity);
-                    $productData['retail_price'] = $this->retail[$id]['price'] ?? $productData['price'];
+                    $productData['retail_price'] = (float) ($this->retail[$id]['price'] ?? $productData['price']);
                     $productData['landing_free_delivery'] = (bool) (cart($id)?->options?->landing_free_delivery ?? false);
 
                     return [$id => $productData];
@@ -494,9 +494,9 @@ class Checkout extends Component
                 'is_repeat' => $oldOrders->count() > 0,
                 'shipping_area' => $data['shipping'],
                 'shipping_cost' => $this->shippingCost($data['shipping']),
-                'retail_delivery_fee' => $this->retailDeliveryFee,
-                'advanced' => $this->advanced,
-                'retail_discount' => $this->retailDiscount,
+                'retail_delivery_fee' => (float) $this->retailDeliveryFee,
+                'advanced' => (float) $this->advanced,
+                'retail_discount' => (float) $this->retailDiscount,
                 'coupon_discount' => $this->coupon_discount,
                 'coupon_id' => $this->applied_coupon?->id,
                 'coupon_code' => $this->applied_coupon?->code,

@@ -274,7 +274,7 @@
                                                 <hr class="my-1 border border-primary w-100">
                                                 <div>
                                                     <label class="mb-1 form-label text-muted">Sell Total</label>
-                                                    <div class="fw-bold text-success">{!! theMoney($selectedProducts[$id]['retail_price']*$product['quantity']) !!}</div>
+                                                    <div class="fw-bold text-success">{!! theMoney((float) ($selectedProducts[$id]['retail_price'] ?? 0) * (int) ($product['quantity'] ?? 0)) !!}</div>
                                                 </div>
                                             </div>
                                         </td>

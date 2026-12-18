@@ -138,7 +138,7 @@
                     </td>
                     <td>{{ $product->quantity }}</td>
                     <td>{{ (isOninda() && config('app.resell')) ? ($product->retail_price ?? $product->price) : $product->price }}</td>
-                    <td>{{ $amount = $product->quantity * ((isOninda() && config('app.resell')) ? ($product->retail_price ?? $product->price) : $product->price) }}</td>
+                    <td>{{ $amount = (int) ($product->quantity ?? 0) * (float) ((isOninda() && config('app.resell')) ? ($product->retail_price ?? $product->price ?? 0) : ($product->price ?? 0)) }}</td>
                 </tr>
                 @php $retail += $amount @endphp
                 @endforeach

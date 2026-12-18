@@ -102,9 +102,13 @@ class ResellerEditOrder extends Component
         $this->fill($this->order->only($this->attrs) + $this->order->data);
 
         foreach (json_decode(json_encode($this->order->products), true) ?? [] as $product) {
+            $product['price'] = (float) ($product['price'] ?? 0);
+            $product['quantity'] = (int) ($product['quantity'] ?? 1);
             // Ensure retail_price is set (default to price if not set)
             if (! isset($product['retail_price'])) {
                 $product['retail_price'] = $product['price'];
+            } else {
+                $product['retail_price'] = (float) $product['retail_price'];
             }
 
             // Calculate total using retail price
@@ -196,8 +200,8 @@ class ResellerEditOrder extends Component
     {
         $retailSubtotal = 0;
         foreach ($this->selectedProducts as $product) {
-            $retailPrice = $product['retail_price'] ?? $product['price'];
-            $retailSubtotal += $retailPrice * $product['quantity'];
+            $retailPrice = (float) ($product['retail_price'] ?? $product['price'] ?? 0);
+            $retailSubtotal += $retailPrice * (int) ($product['quantity'] ?? 0);
         }
 
         $this->subtotal = $this->order->getSubtotal($this->selectedProducts);
@@ -222,7 +226,7 @@ class ResellerEditOrder extends Component
         $product = $this->selectedProducts[$productId];
 
         // Recalculate the total for this product
-        $this->selectedProducts[$productId]['total'] = $product['quantity'] * $product['price'];
+        $this->selectedProducts[$productId]['total'] = (int) ($product['quantity'] ?? 0) * (float) ($product['price'] ?? 0);
 
         // Recalculate the subtotal
         $this->recalculateSubtotal();
@@ -236,12 +240,21 @@ class ResellerEditOrder extends Component
             return session()->flash('error', 'Please add products to the order.');
         }
 
+        $products = array_map(function (array $product): array {
+            $product['price'] = (float) ($product['price'] ?? 0);
+            $product['retail_price'] = (float) ($product['retail_price'] ?? $product['price']);
+            $product['quantity'] = (int) ($product['quantity'] ?? 0);
+            $product['total'] = $product['quantity'] * $product['price'];
+
+            return $product;
+        }, $this->selectedProducts);
+
         $this->order
             ->fill($this->only($this->attrs))
             ->fill(['data' => array_merge($this->only($this->meta), [
-                'purchase_cost' => $this->order->getPurchaseCost($this->selectedProducts),
+                'purchase_cost' => $this->order->getPurchaseCost($products),
             ])])
-            ->fill(['products' => $this->selectedProducts]);
+            ->fill(['products' => $products]);
 
         $this->order->save();
 
