@@ -271,6 +271,11 @@ class OrderController extends Controller
                     $link = 'https://redx.com.bd/track-global-parcel/?trackingId='.($row->data['consignment_id'] ?? '');
                 } elseif ($row->data['courier'] == 'SteadFast') {
                     $link = 'https://www.steadfast.com.bd/user/consignment/'.($row->data['consignment_id'] ?? '');
+                } elseif ($row->data['courier'] == 'Paperfly') {
+                    $return .= '<div style="white-space: nowrap;">City: '.($row->data['city_name'] ?? '<strong class="text-danger">N/A</strong>').'</div>';
+                    $return .= '<div style="white-space: nowrap;">Area: '.($row->data['area_name'] ?? '<strong class="text-danger">N/A</strong>').'</div>';
+                    $return .= '<div style="white-space: nowrap;">Weight: '.($row->data['weight'] ?? '0.5').' kg</div>';
+                    $link = 'https://go.paperfly.com.bd/';
                 }
 
                 if ($cid = $row->data['consignment_id'] ?? false) {

@@ -104,7 +104,7 @@ class Order extends Model
                     $city = current(array_filter($order->pathaoCityList(), fn ($c): bool => $c->city_name === key($matches)));
                     $order->fill(['data' => ['city_id' => $city->city_id, 'city_name' => $city->city_name ?? 'N/A']]);
                 }
-            } elseif ($order->data['courier'] == 'Pathao') {
+            } elseif (in_array($order->data['courier'] ?? null, ['Pathao', 'Paperfly'], true)) {
                 $order->fill(['data' => ['city_name' => current(array_filter($order->pathaoCityList(), fn ($c): bool => $c->city_id == ($order->data['city_id'] ?? '')))->city_name ?? 'N/A']]);
             }
 
@@ -120,10 +120,10 @@ class Order extends Model
                     $area = current(array_filter($order->pathaoAreaList(), fn ($a): bool => $a->zone_name === key($matches)));
                     $order->fill(['data' => ['area_id' => $area->zone_id, 'area_name' => $area->zone_name ?? 'N/A']]);
                 }
-            } elseif ($order->data['courier'] == 'Pathao') {
-                $order->fill(['data' => ['area_name' => current(array_filter($order->pathaoAreaList(), fn ($a): bool => $a->zone_id == $order->data['area_id']))->zone_name ?? 'N/A']]);
-            } elseif ($order->data['courier'] == 'Redx') {
-                $order->fill(['data' => ['area_name' => current(array_filter($order->redxAreaList(), fn ($a): bool => $a->id == $order->data['area_id']))->name ?? 'N/A']]);
+            } elseif (in_array($order->data['courier'] ?? null, ['Pathao', 'Paperfly'], true)) {
+                $order->fill(['data' => ['area_name' => current(array_filter($order->pathaoAreaList(), fn ($a): bool => $a->zone_id == ($order->data['area_id'] ?? '')))->zone_name ?? 'N/A']]);
+            } elseif (($order->data['courier'] ?? null) == 'Redx') {
+                $order->fill(['data' => ['area_name' => current(array_filter($order->redxAreaList(), fn ($a): bool => $a->id == ($order->data['area_id'] ?? '')))->name ?? 'N/A']]);
             }
         });
 

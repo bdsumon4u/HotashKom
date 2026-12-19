@@ -60,6 +60,7 @@ Route::group(['as' => 'api.'], function (): void {
     Route::post('pathao-webhook', [ApiController::class, 'pathaoWebhook']);
     Route::post('steadfast-webhook', [ApiController::class, 'steadfastWebhook']);
     Route::post('redx-webhook', [ApiController::class, 'redxWebhook']);
+    Route::post('paperfly-webhook', [ApiController::class, 'paperflyWebhook']);
     Route::post('checkout', LivewireCheckoutController::class);
     Route::get('orders/{order}', [ApiController::class, 'order']);
     Route::post('track-contact', ContactTrackingController::class)->name('track-contact');

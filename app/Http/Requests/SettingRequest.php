@@ -73,6 +73,7 @@ class SettingRequest extends FormRequest
             return [
                 'Pathao' => 'required|array',
                 'SteadFast' => 'required|array',
+                'Paperfly' => 'required|array',
             ];
         }
 

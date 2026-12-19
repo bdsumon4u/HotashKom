@@ -13,6 +13,7 @@ use App\Pathao\Exceptions\PathaoException;
 use App\Pathao\Facade\Pathao;
 use App\Redx\Exceptions\RedxException;
 use App\Redx\Facade\Redx;
+use App\Services\PaperflyService;
 use App\Services\ProductReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -354,6 +355,22 @@ class OrderController extends Controller
                 } catch (\Exception $e) {
                     // return back()->withDanger($e->getMessage());
                     Log::error($e->getMessage());
+                    $error = true;
+                }
+            }
+        }
+
+        if (config('paperfly.enabled') && (setting('Paperfly')->enabled ?? false)) {
+            $paperflyService = app(PaperflyService::class);
+            foreach (Order::whereIn('id', $order_ids)->where('data->courier', 'Paperfly')->get() as $order) {
+                try {
+                    $paperflyService->createOrder($order, $this->calculateOrderCollectionAmount($order));
+                    $booked++;
+                } catch (\Exception $e) {
+                    Log::error('Paperfly booking error', [
+                        'order_id' => $order->id,
+                        'message' => $e->getMessage(),
+                    ]);
                     $error = true;
                 }
             }

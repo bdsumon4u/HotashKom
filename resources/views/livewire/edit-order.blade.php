@@ -54,8 +54,8 @@
                     <label class="d-block">Courier <span class="text-danger">*</span></label>
                     <div class="border p-2 @error('courier') is-invalid @enderror">
                         @foreach (couriers() as $provider)
-                            <div class="custom-control custom-radio custom-control-inline">
-                                <input type="radio" class="custom-control-input" id="{{ $provider }}"
+                            <div class="custom-control custom-radio custom-control-inline" wire:key="courier-option-{{ $provider }}">
+                                <input type="radio" class="custom-control-input" id="{{ $provider }}" name="courier"
                                     wire:model.live="courier" value="{{ $provider }}" @disabled(isReseller() && !is_null($order->source_id))>
                                 <label class="custom-control-label"
                                     for="{{ $provider }}">{{ $provider }}</label>
@@ -64,10 +64,13 @@
                     </div>
                     <x-error field="courier" />
                 </div>
-                <div Pathao class="form-row @if ($courier != 'Pathao') d-none @endif">
+                @php
+                    $showPathaoFields = $courier === 'Pathao' || (config('paperfly.enabled') && $courier === 'Paperfly');
+                @endphp
+                <div Pathao class="form-row @if (! $showPathaoFields) d-none @endif">
                     <div class="form-group col-md-4">
-                        <label for="">City</label>
-                        <select class="form-control" wire:model.live="city_id" @disabled(isReseller() && !is_null($order->source_id))>
+                        <label for="">City @if ((setting('Pathao')->enabled ?? false) && $showPathaoFields)<span class="text-danger">*</span>@endif</label>
+                        <select class="form-control @error('city_id') is-invalid @enderror" wire:model.live="city_id" @disabled(isReseller() && !is_null($order->source_id))>
                             <option value="" selected>Select City</option>
                             @foreach ($pathaoCities as $city)
                                 <option value="{{ $city->city_id }}">
@@ -78,11 +81,11 @@
                         <x-error field="city_id" />
                     </div>
                     <div class="form-group col-md-4">
-                        <label for="">Area</label>
+                        <label for="">Area @if ((setting('Pathao')->enabled ?? false) && $showPathaoFields)<span class="text-danger">*</span>@endif</label>
                         <div wire:loading.class="d-flex" wire:target="city_id" class="d-none h-100 align-items-center">
                             Loading Area...
                         </div>
-                        <select wire:loading.remove wire:target="city_id" class="form-control" wire:model="area_id" @disabled(isReseller() && !is_null($order->source_id))>
+                        <select wire:loading.remove wire:target="city_id" class="form-control @error('area_id') is-invalid @enderror" wire:model="area_id" @disabled(isReseller() && !is_null($order->source_id))>
                             <option value="" selected>Select Area</option>
                             @foreach ($pathaoAreas as $area)
                                 <option value="{{ $area->zone_id }}">

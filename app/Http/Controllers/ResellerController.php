@@ -306,12 +306,14 @@ final class ResellerController extends Controller
                             $trackingUrl = 'https://redx.com.bd/track-global-parcel/?trackingId='.$consignmentId;
                         } elseif ($courier === 'SteadFast') {
                             $trackingUrl = 'https://www.steadfast.com.bd/user/consignment/'.$consignmentId;
+                        } elseif ($courier === 'Paperfly') {
+                            $trackingUrl = 'https://go.paperfly.com.bd/';
                         }
                     }
 
                     $courierName = $order->data['courier'] ?? 'Other';
                     $courierHtml = '<div>'.$courierName.'</div>';
-                    if ($courierName === 'Pathao') {
+                    if (in_array($courierName, ['Pathao', 'Paperfly'], true)) {
                         $courierHtml .= '<div style="white-space: nowrap;">City: '.($order->data['city_name'] ?? '<strong class="text-danger">N/A</strong>').'</div>';
                         $courierHtml .= '<div style="white-space: nowrap;">Area: '.($order->data['area_name'] ?? '<strong class="text-danger">N/A</strong>').'</div>';
                         $courierHtml .= '<div style="white-space: nowrap;">Weight: '.($order->data['weight'] ?? '0.5').' kg</div>';

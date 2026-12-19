@@ -112,6 +112,51 @@ class EditOrder extends Component
         return $attributes;
     }
 
+    public function updatedCityId(string $value): void
+    {
+        $this->area_id = '';
+        $this->resetValidation(['city_id', 'area_id']);
+    }
+
+    public function updatedCourier(string $value): void
+    {
+        $this->resetValidation(['city_id', 'area_id']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function rules(): array
+    {
+        $couriersRequiringLocation = array_filter([
+            'Pathao',
+            config('paperfly.enabled') ? 'Paperfly' : null,
+        ]);
+
+        if ((setting('Pathao')->enabled ?? false) && in_array($this->courier, $couriersRequiringLocation, true)) {
+            return [
+                'city_id' => ['required'],
+                'area_id' => ['required'],
+            ];
+        }
+
+        return [
+            'city_id' => ['nullable'],
+            'area_id' => ['nullable'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'city_id' => 'city',
+            'area_id' => 'area',
+        ];
+    }
+
     public function mount(Order $order): void
     {
         $this->order = $order;

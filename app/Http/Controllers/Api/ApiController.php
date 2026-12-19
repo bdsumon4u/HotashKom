@@ -17,6 +17,7 @@ use App\Traits\HasProductFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 class ApiController extends Controller
 {
@@ -713,5 +714,157 @@ class ApiController extends Controller
         $order->save();
 
         return response()->json(['message' => 'Webhook processed'], 200);
+    }
+
+    public function paperflyWebhook(Request $request): JsonResponse
+    {
+        info('paperfly headers:', $request->headers->all());
+        info('paperfly webhook:', $request->all());
+
+        $paperfly = setting('Paperfly');
+        $expectedSecret = trim((string) ($paperfly->webhook_secret ?? ''));
+
+        if ($expectedSecret !== '' && ! $this->hasValidPaperflyWebhookSecret($request, $expectedSecret)) {
+            info('paperfly webhook unauthorized');
+
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        $payload = $request->all();
+        $event = strtolower((string) data_get($payload, 'event', ''));
+        $data = (array) data_get($payload, 'data', []);
+
+        $orderNumber = trim((string) data_get($data, 'order_number', ''));
+        $merchantRef = trim((string) data_get($data, 'merchant_order_reference', ''));
+
+        $order = $this->resolvePaperflyOrder($orderNumber, $merchantRef);
+
+        if (! $order) {
+            info('paperfly webhook order not found', [
+                'order_number' => $orderNumber,
+                'merchant_order_reference' => $merchantRef,
+            ]);
+
+            return response()->json(['message' => 'Order not found'], 202);
+        }
+
+        $orderData = [];
+        if ($orderNumber !== '') {
+            $orderData['consignment_id'] = $orderNumber;
+        }
+
+        if ($barcode = data_get($data, 'barcode')) {
+            $orderData['tracking_code'] = (string) $barcode;
+        }
+
+        if (in_array($event, [
+            'parcel.created',
+            'parcel.invoiced',
+            'parcel.picked_up',
+            'parcel.in_transit',
+            'parcel.received_at_point',
+            'parcel.assigned_for_delivery',
+        ], true)) {
+            $order->status = 'SHIPPING';
+            $order->shipped_at = $order->shipped_at ?? now();
+        } elseif ($event === 'parcel.cancelled') {
+            $order->status = 'CANCELLED';
+        } elseif ($event === 'parcel.on_hold') {
+            $order->status = 'COURIER_HOLD';
+            if ($holdReason = data_get($data, 'hold_reason')) {
+                $orderData['tracking_message'] = (string) $holdReason;
+            }
+        } elseif ($event === 'parcel.delivered') {
+            $order->status = 'DELIVERED';
+        } elseif ($event === 'parcel.partial') {
+            $order->status = 'PARTIAL_DELIVERY';
+            if (($collectedAmount = data_get($data, 'collected_amount')) !== null) {
+                $orderData['collected_amount'] = $collectedAmount;
+                $orderData['tracking_message'] = 'Partial delivery collected: '.$collectedAmount;
+            }
+        } elseif ($event === 'parcel.exchange') {
+            $order->status = 'EXCHANGED';
+        } elseif (in_array($event, ['parcel.return', 'parcel.return_transit'], true)) {
+            if (! in_array($order->status, ['PAID_RETURN', 'RETURN_RECEIVED', 'PAID_RETURN_RCV'], true)) {
+                $order->status = 'RETURNED';
+            }
+            if ($returnReason = data_get($data, 'return_reason')) {
+                $orderData['tracking_message'] = (string) $returnReason;
+            }
+        } elseif ($event === 'parcel.return_to_merchant') {
+            $order->status = $order->status === 'PAID_RETURN' ? 'PAID_RETURN_RCV' : 'RETURN_RECEIVED';
+            if ($returnInvoice = data_get($data, 'return_invoice_number')) {
+                $orderData['return_invoice_number'] = (string) $returnInvoice;
+            }
+            if ($returnChallan = data_get($data, 'return_challan_file')) {
+                $orderData['return_challan_file'] = (string) $returnChallan;
+            }
+        }
+
+        if ($orderData !== []) {
+            $order->fill(['data' => $orderData]);
+        }
+
+        if ($order->isDirty('status')) {
+            $order->status_at = now();
+            if (in_array($order->status, ['RETURNED', 'PAID_RETURN', 'RETURN_RECEIVED', 'PAID_RETURN_RCV'], true)) {
+                $order->returned_at = now();
+            }
+        }
+
+        $order->save();
+
+        return response()->json(['message' => 'Webhook processed'], 200);
+    }
+
+    protected function hasValidPaperflyWebhookSecret(Request $request, string $expectedSecret): bool
+    {
+        $candidates = [
+            $request->header('X-Paperfly-Webhook-Secret'),
+            $request->header('X-Paperfly-Secret'),
+            $request->header('X-Webhook-Secret'),
+            $request->header('X-Secret-Key'),
+            $request->header('Secret-Key'),
+            $request->bearerToken(),
+            $request->header('Authorization'),
+        ];
+
+        foreach ($candidates as $candidate) {
+            $value = trim((string) $candidate);
+            if ($value !== '' && hash_equals($expectedSecret, $value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function resolvePaperflyOrder(string $orderNumber, string $merchantRef): ?Order
+    {
+        if ($orderNumber !== '') {
+            $order = Order::where('data->consignment_id', $orderNumber)->first();
+            if ($order) {
+                return $order;
+            }
+        }
+
+        if ($merchantRef === '') {
+            return null;
+        }
+
+        $prefix = (string) (setting('show_option')->invoice_prefix ?? '');
+        $ref = ($prefix !== '' && Str::startsWith($merchantRef, $prefix))
+            ? Str::after($merchantRef, $prefix)
+            : $merchantRef;
+
+        $orderId = ctype_digit($ref)
+            ? (int) $ref
+            : (int) preg_replace('/\D/', '', $ref);
+
+        if ($orderId <= 0) {
+            return null;
+        }
+
+        return Order::find($orderId);
     }
 }

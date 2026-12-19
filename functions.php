@@ -349,6 +349,7 @@ function couriers()
         'Pathao',
         config('redx.enabled') ? 'Redx' : null,
         'SteadFast',
+        config('paperfly.enabled') ? 'Paperfly' : null,
         'Other',
     ]);
 }

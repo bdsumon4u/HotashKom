@@ -41,7 +41,7 @@
     <script>
         $(document).ready(function() {
             $(document).on('change', '[name="data[courier]"]', function(ev) {
-                if (ev.target.value == 'Pathao') {
+                if (ev.target.value == 'Pathao' || ev.target.value == 'Paperfly') {
                     $('[Pathao]').removeClass('d-none');
                 } else {
                     $('[Pathao]').addClass('d-none');

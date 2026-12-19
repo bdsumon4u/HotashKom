@@ -1,6 +1,8 @@
 <div class="tab-pane active" id="item-courier" role="tabpanel">
     <div class="form-row">
-        @php($Pathao = optional($Pathao ?? null))
+        @php
+            $Pathao = optional($Pathao ?? null);
+        @endphp
         <div class="form-group col-md-auto">
             <div class="checkbox checkbox-secondary">
                 <input type="hidden" name="Pathao[enabled]" value="0">
@@ -43,9 +45,14 @@
                 <x-label for="PathaoUserRequiredCityArea">User required city and area during checkout</x-label>
             </div>
         </div>
+        <div class="form-group col-md-12">
+            <small class="text-muted">Webhook URL: <code>{{ url('api/pathao-webhook') }}</code></small>
+        </div>
     </div>
     <div class="form-row">
-        @php($SteadFast = optional($SteadFast ?? null))
+        @php
+            $SteadFast = optional($SteadFast ?? null);
+        @endphp
         <div class="form-group col-md-auto">
             <div class="checkbox checkbox-secondary">
                 <input type="hidden" name="SteadFast[enabled]" value="0">
@@ -61,5 +68,51 @@
             <x-input name="SteadFast[secret]" :value="$SteadFast->secret" placeholder="Type API secret here" />
             <x-error field="SteadFast[secret]" />
         </div>
+        <div class="form-group col-md-12">
+            <small class="text-muted">Webhook URL: <code>{{ url('api/steadfast-webhook') }}</code></small>
+        </div>
     </div>
+    <div class="form-row">
+        @php
+            $Paperfly = optional($Paperfly ?? null);
+        @endphp
+        <div class="form-group col-md-auto">
+            <div class="checkbox checkbox-secondary">
+                <input type="hidden" name="Paperfly[enabled]" value="0">
+                <x-checkbox id="Paperfly" name="Paperfly[enabled]" value="1" :checked="!!$Paperfly->enabled" />
+                <x-label for="Paperfly" />
+            </div>
+        </div>
+        <div class="form-group col-md-auto">
+            <x-input name="Paperfly[username]" :value="$Paperfly->username" placeholder="Type Paperfly username here" />
+            <x-error field="Paperfly[username]" />
+        </div>
+        <div class="form-group col-md-auto">
+            <x-input type="password" name="Paperfly[password]" :value="$Paperfly->password"
+                placeholder="Type Paperfly password here" />
+            <x-error field="Paperfly[password]" />
+        </div>
+        <div class="form-group col-md-auto">
+            <x-input name="Paperfly[store_name]" :value="$Paperfly->store_name" placeholder="Type Paperfly storeName here" />
+            <x-error field="Paperfly[store_name]" />
+        </div>
+        <div class="form-group col-md-auto">
+            <x-input name="Paperfly[key]" :value="$Paperfly->key ?? 'Paperfly_~La?Rj73FcLm'" placeholder="Type paperflykey here" />
+            <x-error field="Paperfly[key]" />
+        </div>
+        <div class="form-group col-md-auto">
+            <x-input name="Paperfly[webhook_secret]" :value="$Paperfly->webhook_secret" placeholder="Type webhook secret key here" />
+            <x-error field="Paperfly[webhook_secret]" />
+        </div>
+        <div class="form-group col-md-12">
+            <small class="text-muted">Webhook URL: <code>{{ url('api/paperfly-webhook') }}</code></small>
+        </div>
+    </div>
+    @if (config('redx.enabled'))
+        <div class="form-row">
+            <div class="form-group col-md-12">
+                <small class="text-muted">Redx Webhook URL: <code>{{ url('api/redx-webhook') }}</code></small>
+            </div>
+        </div>
+    @endif
 </div>

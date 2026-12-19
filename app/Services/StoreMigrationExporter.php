@@ -25,6 +25,7 @@ class StoreMigrationExporter
         'Pathao',
         'SteadFast',
         'Redx',
+        'Paperfly',
         'ElitBuzz',
         'BDWebs',
         'RAMTechnologies',
