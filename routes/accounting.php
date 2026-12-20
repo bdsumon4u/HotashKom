@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('ledger/monthly', [LedgerReportController::class, 'monthly'])->name('ledger.monthly');
 Route::get('shipments', [AccountingMovementController::class, 'shipments'])->name('shipments.index');
 Route::get('returns', [AccountingMovementController::class, 'returns'])->name('returns.index');
+Route::get('settlements', [AccountingMovementController::class, 'settlements'])->name('settlements.index');
 Route::get('movements/{journalEntry}', [AccountingMovementController::class, 'show'])->name('movements.show');
 Route::post('ledger/courier-payout', [LedgerReportController::class, 'recordCourierPayout'])->name('ledger.courier-payout');
 Route::get('shipments/create', function () {

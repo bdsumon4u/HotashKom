@@ -116,6 +116,9 @@
             <i class="fa fa-angle-down text-muted ml-2"></i>
         </div>
 
+        <a href="{{ route('admin.accounting.adjustments.index', ['all' => 1]) }}" class="btn btn-outline-info btn-sm font-weight-bold">
+            All Time
+        </a>
         <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
             <i class="fa fa-print mr-1"></i> Print Report
         </button>
@@ -190,6 +193,11 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link" id="products-tab" data-toggle="tab" href="#products-view" role="tab" aria-controls="products-view" aria-selected="false">
+                        <i class="fa fa-cubes mr-1"></i> Product-wise Summary ({{ $productSummary->count() }})
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" id="daily-tab" data-toggle="tab" href="#daily-view" role="tab" aria-controls="daily-view" aria-selected="false">
                         <i class="fa fa-calendar-o mr-1"></i> Daily Summary ({{ count($dailySummary) }} Days)
                     </a>
@@ -223,6 +231,7 @@
                                     <th class="text-right" style="width: 170px;">Gift / Marketing</th>
                                     <th class="text-right" style="width: 170px;">Personal Drawing</th>
                                     <th class="text-right" style="width: 150px;">Other Adjustments</th>
+                                    <th class="text-center no-print" style="width: 110px;">Filter Month</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -249,10 +258,15 @@
                                         <td class="text-right font-roboto text-muted">
                                             {!! $m['other_amount'] > 0 ? theMoney($m['other_amount']) : '—' !!}
                                         </td>
+                                        <td class="text-center no-print">
+                                            <a href="{{ route('admin.accounting.adjustments.index', ['month' => $m['month']]) }}" class="btn btn-outline-primary btn-xs font-weight-bold">
+                                                <i class="fa fa-filter mr-1"></i> View Month
+                                            </a>
+                                        </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="text-center text-muted py-4">No stock adjustments recorded in this period.</td>
+                                        <td colspan="8" class="text-center text-muted py-4">No stock adjustments recorded in this period.</td>
                                     </tr>
                                 @endforelse
                             </tbody>
@@ -265,6 +279,63 @@
                                     <th class="text-right font-roboto font-weight-bold text-primary">{!! theMoney($grandTotals['gift_amount']) !!}</th>
                                     <th class="text-right font-roboto font-weight-bold text-dark">{!! theMoney($grandTotals['drawing_amount']) !!}</th>
                                     <th class="text-right font-roboto font-weight-bold text-muted">{!! theMoney($grandTotals['other_amount']) !!}</th>
+                                    <th class="no-print"></th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB 2: PRODUCT-WISE SUMMARY -->
+                <div class="tab-pane fade" id="products-view" role="tabpanel" aria-labelledby="products-tab">
+                    <div class="p-3 bg-white border-bottom d-flex justify-content-between align-items-center">
+                        <h6 class="font-weight-bold text-dark mb-0">
+                            <i class="fa fa-cubes text-danger mr-1"></i> Product-wise Stock Adjustment Summary
+                        </h6>
+                        <span class="text-muted small">Aggregated adjusted quantities and costs per product in selected period</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover table-bordered table-statement mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 50px;">#</th>
+                                    <th style="width: 110px;">SKU</th>
+                                    <th>Product Name</th>
+                                    <th class="text-right" style="width: 140px;">Avg Cost Price</th>
+                                    <th class="text-center" style="width: 130px;">Qty Adjusted</th>
+                                    <th class="text-center" style="width: 110px;">Entries</th>
+                                    <th class="text-right" style="width: 170px;">Total Cost</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($productSummary as $idx => $prod)
+                                    <tr>
+                                        <td class="text-muted font-roboto">{{ $idx + 1 }}</td>
+                                        <td class="font-roboto font-weight-bold text-muted">{{ $prod['sku'] }}</td>
+                                        <td class="font-weight-bold text-dark">{{ $prod['product_name'] }}</td>
+                                        <td class="text-right font-roboto text-muted">
+                                            {!! $prod['has_cost_data'] ? theMoney($prod['purchase_price']) : '<span class="small">Not recorded</span>' !!}
+                                        </td>
+                                        <td class="text-center font-roboto font-weight-bold text-dark">{{ number_format($prod['total_qty']) }} pcs</td>
+                                        <td class="text-center font-roboto">
+                                            <span class="badge badge-light border px-2 py-1 font-weight-bold">{{ $prod['shipment_count'] }}</span>
+                                        </td>
+                                        <td class="text-right font-roboto font-weight-bold text-danger">
+                                            {!! $prod['has_cost_data'] ? theMoney($prod['total_cost']) : '<span class="small text-muted">—</span>' !!}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted py-4">No product adjustment details found for this period.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <th colspan="4" class="font-weight-bold text-dark">Period Summation ({{ $productSummary->count() }} products):</th>
+                                    <th class="text-center font-roboto font-weight-bold text-dark">{{ number_format($productQtyTotal) }} pcs</th>
+                                    <th class="text-center font-roboto font-weight-bold text-dark">{{ $grandTotals['count'] }}</th>
+                                    <th class="text-right font-roboto font-weight-bold text-danger">{!! theMoney($grandTotals['total_amount']) !!}</th>
                                 </tr>
                             </tfoot>
                         </table>

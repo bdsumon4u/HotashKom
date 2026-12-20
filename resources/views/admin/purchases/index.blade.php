@@ -15,6 +15,9 @@
     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
         <i class="fa fa-print mr-1"></i> Print Report
     </button>
+    <a href="{{ route('admin.purchases.report') }}" class="btn btn-outline-info btn-sm font-weight-bold">
+        <i class="fa fa-cubes mr-1"></i> Monthly Product Report
+    </a>
     <a href="{{ route('admin.purchase-returns.index') }}" class="btn btn-outline-warning btn-sm font-weight-bold text-dark">
         <i class="fa fa-reply-all mr-1"></i> Purchase Returns
     </a>

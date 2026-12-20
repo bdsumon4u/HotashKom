@@ -13,6 +13,9 @@
 @endsection
 
 @section('breadcrumb-right')
+    <a href="{{ route('admin.accounting.settlements.index') }}" class="btn btn-outline-success btn-sm mr-2 font-weight-bold">
+        <i class="fa fa-history mr-1"></i> Settlement Report
+    </a>
     <a href="{{ route('admin.accounting.shipments.create') }}" class="btn btn-outline-primary btn-sm mr-2 font-weight-bold">
         <i class="fa fa-truck mr-1"></i> New Shipment
     </a>

@@ -72,6 +72,7 @@ Route::group(['as' => 'admin.'], function (): void {
             ->name('password.change');
         Route::any('settings', SettingController::class)->name('settings');
         Route::get('/reports/stock', [ReportController::class, 'stock'])->name('reports.stock');
+        Route::get('/reports/products', [ReportController::class, 'products'])->name('reports.products');
         Route::get('/reports/shipment', [ShipmentReportController::class, 'index'])->name('reports.shipment');
         Route::get('/reports/return', [ReturnReportController::class, 'index'])->name('reports.return');
         Route::get('/reports/filter', [OrderController::class, 'filter'])->name('orders.filter');
@@ -141,6 +142,7 @@ Route::group(['as' => 'admin.'], function (): void {
         Route::resource('suppliers', SupplierController::class);
         Route::post('suppliers/{supplier}/payment', [SupplierController::class, 'storePayment'])->name('suppliers.payment');
         Route::delete('suppliers/{supplier}/payments/{payment}', [SupplierController::class, 'destroyPayment'])->name('suppliers.payments.destroy');
+        Route::get('purchases/report', [PurchaseController::class, 'report'])->name('purchases.report');
         Route::post('landing-page-pros/{landing_page_pro}/duplicate', [LandingPageProController::class, 'duplicate'])->name('landing-page-pros.duplicate');
         Route::patch('landing-page-pros/{landing_page_pro}/custom-css', [LandingPageProController::class, 'updateCustomCss'])->name('landing-page-pros.custom-css');
 

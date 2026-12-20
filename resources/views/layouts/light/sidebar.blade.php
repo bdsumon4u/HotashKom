@@ -323,6 +323,14 @@
                     </li>
 
                     <li>
+                        <a class="nav-link menu-title link-nav {{ Route::currentRouteName() == 'admin.reports.products' ? 'active' : '' }}"
+                            href="{{ route('admin.reports.products') }}">
+                            <i data-feather="package"> </i>
+                            <span>Products</span>
+                        </a>
+                    </li>
+
+                    <li>
                         <a class="nav-link menu-title link-nav {{ Route::currentRouteName() == 'admin.orders.filter' && !request()->has('courier') ? 'active' : '' }}"
                             href="{{ route('admin.orders.filter') }}">
                             <i data-feather="pie-chart"> </i>

@@ -102,6 +102,69 @@ class JournalEntry extends Model
         return null;
     }
 
+    /**
+     * Resolve structured product details from JSON or parse legacy "[Product (xQty)]" notes.
+     *
+     * @return array<int, array<string, int|float|string|null>>
+     */
+    public function resolvedDetails(): array
+    {
+        if (is_array($this->details) && $this->details !== []) {
+            return $this->details;
+        }
+
+        $this->loadMissing('items');
+
+        $legacyNotes = $this->items
+            ->first(fn (JournalEntryItem $item): bool => preg_match('/\[(.*)\]\s*$/u', (string) $item->notes) === 1)
+            ?->notes;
+
+        if (! $legacyNotes && preg_match('/\[(.*)\]\s*$/u', (string) $this->description) === 1) {
+            $legacyNotes = $this->description;
+        }
+
+        if ($legacyNotes && preg_match('/\[(.*)\]\s*$/u', (string) $legacyNotes, $summaryMatch) === 1) {
+            preg_match_all('/(.+?) \(x(\d+)\)(?:, |$)/u', $summaryMatch[1], $productMatches, PREG_SET_ORDER);
+
+            return collect($productMatches)->map(fn (array $product): array => [
+                'product_name' => trim($product[1]),
+                'quantity' => (int) $product[2],
+            ])->all();
+        }
+
+        return [];
+    }
+
+    /**
+     * Resolve total inventory/COGS purchase cost for a movement or adjustment entry.
+     * Always prefers posted General Ledger lines over product JSON details so overrides stay reconciled.
+     */
+    public function movementPurchaseCost(): float
+    {
+        $this->loadMissing('items.account');
+
+        $targetCodes = $this->source_type === 'CourierPayout' ? ['5001', '1006'] : ['1004'];
+        foreach ($targetCodes as $code) {
+            $matching = $this->items->filter(fn (JournalEntryItem $i): bool => $i->account?->code === $code);
+            if ($matching->isNotEmpty()) {
+                return round((float) $matching->sum(function (JournalEntryItem $item): float {
+                    $debit = (float) $item->debit;
+                    $credit = (float) $item->credit;
+
+                    return $debit > 0 ? $debit : $credit;
+                }), 2);
+            }
+        }
+
+        if (is_array($this->details) && $this->details !== []) {
+            return round((float) collect($this->details)->sum(
+                fn (array $d): float => (float) ($d['line_purchase_total'] ?? ((float) ($d['purchase_price'] ?? 0) * (int) ($d['quantity'] ?? 0)))
+            ), 2);
+        }
+
+        return 0.0;
+    }
+
     protected function casts(): array
     {
         return [

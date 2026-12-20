@@ -7,6 +7,9 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Report;
 use App\Models\User;
+use App\Services\ProductMovementReportService;
+use Carbon\Carbon;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Date;
@@ -218,5 +221,51 @@ class ReportController extends Controller
             'start' => $start,
             'end' => $end,
         ]);
+    }
+
+    public function products(Request $request, ProductMovementReportService $movementReportService): View
+    {
+        abort_if(request()->user()->is(['salesman', 'uploader']), 403, 'You don\'t have permission.');
+
+        $showAll = $request->boolean('all');
+        $search = $request->filled('search') ? trim((string) $request->input('search')) : null;
+        $selectedMonth = null;
+
+        if ($showAll) {
+            $startDate = '1970-01-01';
+            $endDate = now()->endOfMonth()->toDateString();
+        } elseif ($request->filled('month')) {
+            $selectedMonth = (string) $request->input('month');
+            $startDate = Carbon::parse($selectedMonth.'-01')->startOfMonth()->toDateString();
+            $endDate = Carbon::parse($selectedMonth.'-01')->endOfMonth()->toDateString();
+        } elseif ($request->filled('start_d') || $request->filled('end_d')) {
+            $startDate = $this->parseReportDate($request->input('start_d'), now()->startOfMonth());
+            $endDate = $this->parseReportDate($request->input('end_d'), now()->endOfMonth());
+        } else {
+            $selectedMonth = now()->format('Y-m');
+            $startDate = now()->startOfMonth()->toDateString();
+            $endDate = now()->endOfMonth()->toDateString();
+        }
+
+        $report = $movementReportService->buildUnifiedProductsReport($startDate, $endDate, $showAll, $search);
+
+        return view('admin.reports.products', array_merge($report, [
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'selectedMonth' => $selectedMonth,
+            'showAll' => $showAll,
+            'search' => $search,
+        ]));
+    }
+
+    private function parseReportDate(mixed $value, Carbon $fallback): string
+    {
+        try {
+            return is_string($value) && $value !== ''
+                ? Carbon::parse($value)->toDateString()
+                : $fallback->toDateString();
+        } catch (\Throwable) {
+            return $fallback->toDateString();
+        }
     }
 }

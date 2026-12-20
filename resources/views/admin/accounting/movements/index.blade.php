@@ -1,5 +1,19 @@
 @extends('layouts.light.master')
 
+@php
+    $isShipment = $sourceType === 'Shipment';
+    $isReturn = $sourceType === 'CourierReturn';
+    $isPayout = $sourceType === 'CourierPayout';
+    $accentColor = $isShipment ? '#3b82f6' : ($isPayout ? '#10b981' : '#ef4444');
+    $accentClass = $isShipment ? 'text-primary' : ($isPayout ? 'text-success' : 'text-danger');
+    $actionVerb = $isShipment ? 'Shipped' : ($isPayout ? 'Settled' : 'Returned');
+    $resetRoute = match ($sourceType) {
+        'Shipment' => route('admin.accounting.shipments.index'),
+        'CourierPayout' => route('admin.accounting.settlements.index'),
+        default => route('admin.accounting.returns.index'),
+    };
+@endphp
+
 @section('title', $title)
 
 @push('css')
@@ -71,12 +85,16 @@
         <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
             <i class="fa fa-print mr-1"></i> Print Report
         </button>
-        @if($sourceType === 'Shipment')
+        @if($isShipment)
             <a href="{{ route('admin.accounting.shipments.create') }}" class="btn btn-primary btn-sm font-weight-bold">
                 <i class="fa fa-truck mr-1"></i> Ship to Courier
             </a>
             <a href="{{ route('admin.reports.shipment') }}" class="btn btn-outline-primary btn-sm font-weight-bold">
                 <i class="fa fa-bar-chart mr-1"></i> Shipment Report
+            </a>
+        @elseif($isPayout)
+            <a href="{{ route('admin.accounting.settlements.create') }}" class="btn btn-success btn-sm font-weight-bold">
+                <i class="fa fa-money mr-1"></i> Courier Settlement
             </a>
         @else
             <a href="{{ route('admin.accounting.returns.create') }}" class="btn btn-primary btn-sm font-weight-bold">
@@ -86,6 +104,9 @@
                 <i class="fa fa-bar-chart mr-1"></i> Return Report
             </a>
         @endif
+        <a href="{{ route('admin.reports.products') }}" class="btn btn-outline-info btn-sm font-weight-bold">
+            <i class="fa fa-cubes mr-1"></i> All Products Report
+        </a>
         <a href="{{ route('admin.accounting.transactions.index') }}" class="btn btn-outline-secondary btn-sm">
             <i class="fa fa-list mr-1"></i> Transactions
         </a>
@@ -95,15 +116,28 @@
 @section('content')
 <!-- Print Header (Visible only on print) -->
 <div id="print-movements-header" style="display: none;">
-    <div style="display: flex; justify-content-between; align-items: flex-start;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
         <div>
             <h2 style="margin: 0; font-size: 22px; font-weight: bold; color: #1e293b;">{{ $title }} — Product Summary</h2>
             <div style="font-size: 13px; color: #64748b; margin-top: 4px;">
-                {{ $sourceType === 'Shipment' ? 'Products dispatched to courier with quantities and purchase cost' : 'Products returned from courier with quantities and purchase cost' }}
+                @if($isShipment)
+                    Products dispatched to courier with quantities and purchase cost
+                @elseif($isPayout)
+                    Delivered products settled via courier payouts with sales and COGS
+                @else
+                    Products returned from courier with quantities and purchase cost
+                @endif
             </div>
         </div>
         <div style="text-align: right; font-size: 12px; color: #475569;">
-            <div><strong>Selected Period:</strong> {{ \Carbon\Carbon::parse($startDate)->format('M d, Y') }} — {{ \Carbon\Carbon::parse($endDate)->format('M d, Y') }}</div>
+            <div>
+                <strong>Selected Period:</strong>
+                @if($showAll ?? false)
+                    All Time
+                @else
+                    {{ \Carbon\Carbon::parse($startDate)->format('M d, Y') }} — {{ \Carbon\Carbon::parse($endDate)->format('M d, Y') }}
+                @endif
+            </div>
             <div><strong>Generated:</strong> {{ now()->format('M d, Y h:i A') }}</div>
         </div>
     </div>
@@ -112,17 +146,22 @@
         <span><strong>Unique Products:</strong> {{ $periodStats['unique_products'] }}</span>
         <span><strong>Total Units:</strong> {{ number_format($periodStats['total_qty']) }} pcs</span>
         <span><strong>Total Purchase Cost:</strong> {!! theMoney($periodStats['total_cost']) !!}</span>
+        @if($isPayout)
+            <span><strong>Total Sales Value:</strong> {!! theMoney($periodStats['total_sales']) !!}</span>
+        @endif
     </div>
 </div>
 
-<div class="container-fluid mb-5">
+<div class="container-fluid mb-5 pb-5">
     <!-- Statistics for Selected Period KPI Cards -->
     <div class="row mb-4">
         <div class="col-xl-3 col-md-6 mb-3">
             <div class="kpi-card p-3 shadow-sm h-100" style="border-left: 4px solid #3b82f6 !important;">
                 <span class="text-muted small d-block">Period Batches / Entries</span>
                 <h4 class="font-roboto font-weight-bold mb-0 mt-1 text-primary">{{ number_format($periodStats['count']) }}</h4>
-                <small class="text-muted">{{ \Carbon\Carbon::parse($startDate)->format('M d') }} — {{ \Carbon\Carbon::parse($endDate)->format('M d, Y') }}</small>
+                <small class="text-muted">
+                    {{ ($showAll ?? false) ? 'All time records' : (\Carbon\Carbon::parse($startDate)->format('M d') . ' — ' . \Carbon\Carbon::parse($endDate)->format('M d, Y')) }}
+                </small>
             </div>
         </div>
         <div class="col-xl-3 col-md-6 mb-3">
@@ -134,16 +173,26 @@
         </div>
         <div class="col-xl-3 col-md-6 mb-3">
             <div class="kpi-card p-3 shadow-sm h-100" style="border-left: 4px solid #10b981 !important;">
-                <span class="text-muted small d-block">Total Units {{ $sourceType === 'Shipment' ? 'Shipped' : 'Returned' }}</span>
+                <span class="text-muted small d-block">Total Units {{ $actionVerb }}</span>
                 <h4 class="font-roboto font-weight-bold mb-0 mt-1 text-success">{{ number_format($periodStats['total_qty']) }} <small class="text-muted" style="font-size: 13px;">pcs</small></h4>
                 <small class="text-muted">Total physical quantity in period</small>
             </div>
         </div>
         <div class="col-xl-3 col-md-6 mb-3">
-            <div class="kpi-card p-3 shadow-sm h-100" style="border-left: 4px solid {{ $sourceType === 'Shipment' ? '#f59e0b' : '#8b5cf6' }} !important;">
-                <span class="text-muted small d-block">Total Purchase Cost (Inventory Value)</span>
+            <div class="kpi-card p-3 shadow-sm h-100" style="border-left: 4px solid {{ $accentColor }} !important;">
+                <span class="text-muted small d-block">
+                    {{ $isPayout ? 'COGS / Gross Sales Value' : 'Total Purchase Cost (Inventory Value)' }}
+                </span>
                 <h4 class="font-roboto font-weight-bold mb-0 mt-1 text-dark">{!! theMoney($periodStats['total_cost']) !!}</h4>
-                <small class="text-muted">{{ $sourceType === 'Shipment' ? 'Transferred from Inventory (#1004)' : 'Restored back to Inventory (#1004)' }}</small>
+                <small class="text-muted">
+                    @if($isShipment)
+                        Transferred from Inventory (#1004)
+                    @elseif($isPayout)
+                        Sales Revenue: {!! theMoney($periodStats['total_sales']) !!}
+                    @else
+                        Restored back to Inventory (#1004)
+                    @endif
+                </small>
             </div>
         </div>
     </div>
@@ -152,8 +201,14 @@
     <div class="card shadow-sm border mb-4" style="background: #ffffff;">
         <div class="card-header p-3 bg-light border-bottom d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
             <h5 class="mb-0 font-weight-bold text-dark">
-                <i class="fa fa-calendar {{ $sourceType === 'Shipment' ? 'text-primary' : 'text-danger' }} mr-2"></i>
-                {{ $sourceType === 'Shipment' ? 'Shipment Monthly Breakdown' : 'Courier Return Monthly Breakdown' }}
+                <i class="fa fa-calendar {{ $accentClass }} mr-2"></i>
+                @if($isShipment)
+                    Shipment Monthly Breakdown
+                @elseif($isPayout)
+                    Courier Settlement Monthly Breakdown
+                @else
+                    Courier Return Monthly Breakdown
+                @endif
             </h5>
             <span class="text-muted small">Aggregated volume, quantities and inventory purchase value grouped by month</span>
         </div>
@@ -165,7 +220,10 @@
                             <th style="min-width: 160px;">Month</th>
                             <th class="text-center" style="width: 150px;">Batches / Entries Count</th>
                             <th class="text-center" style="width: 170px;">Total Quantity (Units)</th>
-                            <th class="text-right" style="width: 220px;">Total Purchase Cost Value</th>
+                            <th class="text-right" style="width: 200px;">{{ $isPayout ? 'COGS (Purchase Cost)' : 'Total Purchase Cost Value' }}</th>
+                            @if($isPayout)
+                                <th class="text-right" style="width: 180px;">Gross Sales Value</th>
+                            @endif
                             <th class="text-center no-print" style="width: 120px;">Filter Month</th>
                         </tr>
                     </thead>
@@ -184,6 +242,9 @@
                                 <td class="text-center font-roboto font-weight-bold">{{ number_format($m['count']) }}</td>
                                 <td class="text-center font-roboto font-weight-bold">{{ number_format($m['total_qty']) }} pcs</td>
                                 <td class="text-right font-roboto font-weight-bold text-dark">{!! theMoney($m['total_cost']) !!}</td>
+                                @if($isPayout)
+                                    <td class="text-right font-roboto font-weight-bold text-success">{!! theMoney($m['total_sales']) !!}</td>
+                                @endif
                                 <td class="text-center no-print">
                                     <a href="{{ request()->url() }}?month={{ $m['month'] }}" class="btn btn-outline-primary btn-xs font-weight-bold" title="Filter this month">
                                         <i class="fa fa-filter mr-1"></i> View Month
@@ -192,7 +253,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-4">No monthly records found.</td>
+                                <td colspan="{{ $isPayout ? 6 : 5 }}" class="text-center text-muted py-4">No monthly records found.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -202,6 +263,9 @@
                             <th class="text-center font-roboto font-weight-bold text-dark">{{ number_format($monthTotals['count']) }}</th>
                             <th class="text-center font-roboto font-weight-bold text-dark">{{ number_format($monthTotals['total_qty']) }} pcs</th>
                             <th class="text-right font-roboto font-weight-bold text-dark">{!! theMoney($monthTotals['total_cost']) !!}</th>
+                            @if($isPayout)
+                                <th class="text-right font-roboto font-weight-bold text-success">{!! theMoney($monthTotals['total_sales']) !!}</th>
+                            @endif
                             <th class="no-print"></th>
                         </tr>
                     </tfoot>
@@ -214,10 +278,14 @@
     <div class="card shadow-sm border mb-4" style="background: #ffffff;">
         <div class="card-header p-3 bg-light border-bottom d-flex justify-content-between align-items-center flex-wrap" style="gap: 12px;">
             <h5 class="mb-0 font-weight-bold text-dark">
-                <i class="fa fa-cubes {{ $sourceType === 'Shipment' ? 'text-primary' : 'text-danger' }} mr-1"></i>
-                Product {{ $sourceType === 'Shipment' ? 'Shipment' : 'Return' }} Summary
+                <i class="fa fa-cubes {{ $accentClass }} mr-1"></i>
+                Product {{ $isShipment ? 'Shipment' : ($isPayout ? 'Settlement' : 'Return') }} Summary
                 <span class="badge badge-light-primary text-primary ml-2 font-weight-normal" style="font-size: 13px;">
-                    {{ \Carbon\Carbon::parse($startDate)->format('M d, Y') }} — {{ \Carbon\Carbon::parse($endDate)->format('M d, Y') }}
+                    @if($showAll ?? false)
+                        All Time
+                    @else
+                        {{ \Carbon\Carbon::parse($startDate)->format('M d, Y') }} — {{ \Carbon\Carbon::parse($endDate)->format('M d, Y') }}
+                    @endif
                 </span>
             </h5>
             <div class="no-print">
@@ -235,7 +303,8 @@
                         <input id="end_d" type="date" name="end_d" class="form-control form-control-sm" style="height: 32px;" value="{{ $endDate }}">
                     </div>
                     <button type="submit" class="btn btn-primary btn-sm ml-1">Filter</button>
-                    <a href="{{ $sourceType === 'Shipment' ? route('admin.accounting.shipments.index') : route('admin.accounting.returns.index') }}" class="btn btn-light border btn-sm ml-1" title="Reset Filters">
+                    <a href="{{ $resetRoute }}?all=1" class="btn btn-outline-info btn-sm ml-1 font-weight-bold">All Time</a>
+                    <a href="{{ $resetRoute }}" class="btn btn-light border btn-sm ml-1" title="Reset Filters">
                         <i class="fa fa-refresh"></i>
                     </a>
                 </form>
@@ -249,10 +318,13 @@
                             <th style="width: 50px;">#</th>
                             <th style="width: 100px;">SKU</th>
                             <th>Product Name</th>
-                            <th class="text-right" style="width: 130px;">Purchase Price</th>
-                            <th class="text-center" style="width: 130px;">Qty {{ $sourceType === 'Shipment' ? 'Shipped' : 'Returned' }}</th>
+                            <th class="text-right" style="width: 130px;">Avg Cost Price</th>
+                            <th class="text-center" style="width: 130px;">Qty {{ $actionVerb }}</th>
                             <th class="text-center" style="width: 100px;">Batches</th>
-                            <th class="text-right" style="width: 170px;">Total Cost</th>
+                            <th class="text-right" style="width: 160px;">Total Cost</th>
+                            @if($isPayout)
+                                <th class="text-right" style="width: 160px;">Sales Value</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
@@ -261,18 +333,44 @@
                                 <td class="text-muted font-roboto">{{ $index + 1 }}</td>
                                 <td class="font-roboto font-weight-bold text-muted">{{ $product['sku'] }}</td>
                                 <td>
-                                    <div class="font-weight-bold text-dark">{{ $product['product_name'] }}</div>
+                                    @if(!empty($product['edit_id']) || !empty($product['product_id']))
+                                        <a href="{{ route('admin.products.edit', $product['edit_id'] ?? $product['product_id']) }}" target="_blank" class="font-weight-bold text-dark">
+                                            {{ $product['product_name'] }}
+                                        </a>
+                                    @else
+                                        <div class="font-weight-bold text-dark">{{ $product['product_name'] }}</div>
+                                    @endif
                                 </td>
-                                <td class="text-right font-roboto text-muted">{!! theMoney($product['purchase_price']) !!}</td>
+                                <td class="text-right font-roboto text-muted">
+                                    @if($product['has_cost_data'])
+                                        {!! theMoney($product['purchase_price']) !!}
+                                    @else
+                                        <span class="small">Not recorded</span>
+                                    @endif
+                                </td>
                                 <td class="text-center font-roboto font-weight-bold text-dark">{{ number_format($product['total_qty']) }} pcs</td>
                                 <td class="text-center font-roboto">
                                     <span class="badge badge-light border px-2 py-1 font-weight-bold">{{ $product['shipment_count'] }}</span>
                                 </td>
-                                <td class="text-right font-roboto font-weight-bold text-dark">{!! theMoney($product['total_cost']) !!}</td>
+                                <td class="text-right font-roboto font-weight-bold text-dark">
+                                    @if($product['has_cost_data'])
+                                        {!! theMoney($product['total_cost']) !!}
+                                        @if(($product['costed_qty'] ?? $product['total_qty']) < $product['total_qty'])
+                                            <span class="text-warning small" title="Only {{ $product['costed_qty'] }} of {{ $product['total_qty'] }} pcs have recorded item-level cost">*</span>
+                                        @endif
+                                    @else
+                                        <span class="small text-muted">—</span>
+                                    @endif
+                                </td>
+                                @if($isPayout)
+                                    <td class="text-right font-roboto font-weight-bold text-success">
+                                        {!! $product['total_sales'] > 0 ? theMoney($product['total_sales']) : '<span class="small text-muted">—</span>' !!}
+                                    </td>
+                                @endif
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center text-muted py-4">No product records found for this date range.</td>
+                                <td colspan="{{ $isPayout ? 8 : 7 }}" class="text-center text-muted py-4">No product records found for this date range.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -284,10 +382,29 @@
                             <th class="text-center font-roboto font-weight-bold text-dark">{{ number_format($periodStats['total_qty']) }} pcs</th>
                             <th class="text-center font-roboto font-weight-bold text-dark">{{ $periodStats['count'] }} batches</th>
                             <th class="text-right font-roboto font-weight-bold text-dark">{!! theMoney($periodStats['total_cost']) !!}</th>
+                            @if($isPayout)
+                                <th class="text-right font-roboto font-weight-bold text-success">{!! theMoney($periodStats['total_sales']) !!}</th>
+                            @endif
                         </tr>
                     </tfoot>
                 </table>
             </div>
+            @php
+                $hasCostDiff = abs((float) $periodStats['total_cost'] - (float) ($periodStats['line_cost_total'] ?? $periodStats['total_cost'])) > 0.01;
+                $hasSalesDiff = $isPayout && abs((float) $periodStats['total_sales'] - (float) ($periodStats['line_sales_total'] ?? $periodStats['total_sales'])) > 0.01;
+            @endphp
+            @if($hasCostDiff || $hasSalesDiff)
+                <div class="px-3 py-2 bg-light border-top small text-muted">
+                    <i class="fa fa-info-circle mr-1 text-primary"></i>
+                    Totals in KPI cards and footer reflect actual posted <strong>General Ledger</strong> amounts.
+                    @if($hasCostDiff)
+                        Item-level recorded cost sum: <strong>{!! theMoney($periodStats['line_cost_total']) !!}</strong> (difference is from older entries without item prices or manual overrides).
+                    @endif
+                    @if($hasSalesDiff)
+                        Item-level catalog sales sum: <strong>{!! theMoney($periodStats['line_sales_total']) !!}</strong> vs GL #4001 Revenue: <strong>{!! theMoney($periodStats['total_sales']) !!}</strong> (difference is from discounts/manual payout overrides).
+                    @endif
+                </div>
+            @endif
         </div>
     </div>
 
@@ -318,7 +435,7 @@
                         <tbody>
                             @forelse($periodEntries as $entry)
                                 @php
-                                    $details = $entry->details ?? [];
+                                    $details = $entry->resolvedDetails();
                                     $qty = (int) collect($details)->sum(fn ($d) => (int) ($d['quantity'] ?? 0));
                                 @endphp
                                 <tr>
@@ -328,7 +445,7 @@
                                             {{ $entry->entry_number }}
                                         </a>
                                     </td>
-                                    <td>{{ $entry->description ?: '—' }}</td>
+                                    <td>{{ \App\Models\JournalEntry::cleanDescription($entry->description, $entry->source_type) ?: '—' }}</td>
                                     <td class="text-center">
                                         @if(count($details) > 0)
                                             <span class="badge badge-light border text-dark">{{ count($details) }} {{ \Illuminate\Support\Str::plural('product', count($details)) }}</span>

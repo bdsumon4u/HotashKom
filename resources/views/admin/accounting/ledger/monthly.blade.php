@@ -16,6 +16,9 @@
         <button type="button" class="btn btn-outline-primary btn-sm" data-toggle="modal" data-target="#accountingGuideModal">
             <i class="fa fa-graduation-cap mr-1"></i> Guide
         </button>
+        <a href="{{ route('admin.accounting.settlements.index') }}" class="btn btn-outline-success btn-sm font-weight-bold">
+            <i class="fa fa-history mr-1"></i> Settlements Report
+        </a>
         <a href="{{ route('admin.accounting.settlements.create') }}" class="btn btn-success btn-sm font-weight-bold">
             <i class="fa fa-money mr-1"></i> Courier Settlement
         </a>

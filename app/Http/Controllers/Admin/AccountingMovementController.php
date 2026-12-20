@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\JournalEntry;
+use App\Services\ProductMovementReportService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 class AccountingMovementController extends Controller
 {
+    public function __construct(public ProductMovementReportService $movementReportService) {}
+
     public function shipments(Request $request): View
     {
         return $this->history($request, 'Shipment', 'Shipment History');
@@ -18,6 +21,11 @@ class AccountingMovementController extends Controller
     public function returns(Request $request): View
     {
         return $this->history($request, 'CourierReturn', 'Courier Return History');
+    }
+
+    public function settlements(Request $request): View
+    {
+        return $this->history($request, 'CourierPayout', 'Courier Settlement History');
     }
 
     public function show(JournalEntry $journalEntry): View
@@ -50,12 +58,24 @@ class AccountingMovementController extends Controller
     {
         abort_unless(request()->user()->is('admin'), 403);
 
-        $startDate = $this->dateValue($request->input('start_d'), now()->startOfMonth());
-        $endDate = $this->dateValue($request->input('end_d'), now()->endOfMonth());
+        $showAll = $request->boolean('all');
+
+        if ($showAll) {
+            $firstEntryDate = JournalEntry::where('source_type', 'StockAdjustment')->min('entry_date');
+            $startDate = $firstEntryDate ? Carbon::parse($firstEntryDate)->toDateString() : now()->startOfMonth()->toDateString();
+            $endDate = now()->endOfMonth()->toDateString();
+        } elseif ($request->filled('month')) {
+            $monthInput = (string) $request->input('month');
+            $startDate = Carbon::parse($monthInput.'-01')->startOfMonth()->toDateString();
+            $endDate = Carbon::parse($monthInput.'-01')->endOfMonth()->toDateString();
+        } else {
+            $startDate = $this->dateValue($request->input('start_d'), now()->startOfMonth());
+            $endDate = $this->dateValue($request->input('end_d'), now()->endOfMonth());
+        }
 
         $entries = JournalEntry::query()
             ->where('source_type', 'StockAdjustment')
-            ->whereBetween('entry_date', [$startDate, $endDate])
+            ->when(! $showAll, fn ($q) => $q->whereBetween('entry_date', [$startDate, $endDate]))
             ->with('items.account')
             ->latest('entry_date')
             ->latest('id')
@@ -125,13 +145,20 @@ class AccountingMovementController extends Controller
             'other_amount' => (float) $mapped->where('reason', 'other')->sum('amount'),
         ];
 
+        $productHistory = $this->movementReportService->buildMovementHistory('StockAdjustment', $startDate, $endDate, $showAll);
+        $productSummary = $productHistory['productSummary'];
+        $productQtyTotal = (int) $productHistory['periodStats']['total_qty'];
+
         return view('admin.accounting.adjustments.index', compact(
             'startDate',
             'endDate',
+            'showAll',
             'mapped',
             'monthlySummary',
             'dailySummary',
-            'grandTotals'
+            'grandTotals',
+            'productSummary',
+            'productQtyTotal'
         ));
     }
 
@@ -139,7 +166,13 @@ class AccountingMovementController extends Controller
     {
         abort_unless(request()->user()->is('admin'), 403);
 
-        if ($request->filled('month')) {
+        $showAll = $request->boolean('all');
+
+        if ($showAll) {
+            $firstEntryDate = JournalEntry::where('source_type', $sourceType)->min('entry_date');
+            $startDate = $firstEntryDate ? Carbon::parse($firstEntryDate)->toDateString() : now()->startOfMonth()->toDateString();
+            $endDate = now()->endOfMonth()->toDateString();
+        } elseif ($request->filled('month')) {
             $monthInput = (string) $request->input('month');
             $startDate = Carbon::parse($monthInput.'-01')->startOfMonth()->toDateString();
             $endDate = Carbon::parse($monthInput.'-01')->endOfMonth()->toDateString();
@@ -148,109 +181,15 @@ class AccountingMovementController extends Controller
             $endDate = $this->dateValue($request->input('end_d'), now()->endOfMonth());
         }
 
-        // Monthly breakdown via lightweight aggregate query (no eager-loading all entries)
-        $monthlyBreakdown = JournalEntry::query()
-            ->where('source_type', $sourceType)
-            ->selectRaw("DATE_FORMAT(entry_date, '%Y-%m') as month_key, COUNT(*) as entry_count")
-            ->groupByRaw("DATE_FORMAT(entry_date, '%Y-%m')")
-            ->orderByDesc('month_key')
-            ->get()
-            ->keyBy('month_key');
+        $reportData = $this->movementReportService->buildMovementHistory($sourceType, $startDate, $endDate, $showAll);
 
-        // Enrich monthly breakdown with qty/cost from details JSON
-        $monthKeys = $monthlyBreakdown->keys()->all();
-        $monthlyDetails = JournalEntry::query()
-            ->where('source_type', $sourceType)
-            ->whereNotNull('details')
-            ->select(['id', 'entry_date', 'details'])
-            ->get()
-            ->groupBy(fn ($e) => $e->entry_date?->format('Y-m'));
-
-        $monthlyBreakdown = collect($monthKeys)->mapWithKeys(function (string $monthKey) use ($monthlyBreakdown, $monthlyDetails) {
-            $row = $monthlyBreakdown->get($monthKey);
-            $entriesInMonth = $monthlyDetails->get($monthKey, collect());
-
-            $totalQty = 0;
-            $totalCost = 0.0;
-            foreach ($entriesInMonth as $entry) {
-                foreach ($entry->details ?? [] as $d) {
-                    $totalQty += (int) ($d['quantity'] ?? 0);
-                    $totalCost += (float) ($d['line_purchase_total'] ?? ((float) ($d['purchase_price'] ?? 0) * (int) ($d['quantity'] ?? 0)));
-                }
-            }
-
-            return [$monthKey => [
-                'month' => $monthKey,
-                'month_label' => Carbon::parse($monthKey.'-01')->format('F Y'),
-                'count' => (int) $row->entry_count,
-                'total_qty' => $totalQty,
-                'total_cost' => $totalCost,
-            ]];
-        });
-
-        $monthTotals = [
-            'count' => (int) $monthlyBreakdown->sum('count'),
-            'total_qty' => (int) $monthlyBreakdown->sum('total_qty'),
-            'total_cost' => (float) $monthlyBreakdown->sum('total_cost'),
-        ];
-
-        // Period entries for product summary
-        $periodEntries = JournalEntry::query()
-            ->where('source_type', $sourceType)
-            ->whereBetween('entry_date', [$startDate, $endDate])
-            ->select(['id', 'entry_date', 'entry_number', 'description', 'details'])
-            ->latest('entry_date')
-            ->latest('id')
-            ->get();
-
-        // Build aggregated product summary from details JSON
-        $productMap = [];
-        foreach ($periodEntries as $entry) {
-            foreach ($entry->details ?? [] as $d) {
-                $productId = $d['product_id'] ?? $d['product_name'] ?? 'unknown';
-                $qty = (int) ($d['quantity'] ?? 0);
-                $purchasePrice = (float) ($d['purchase_price'] ?? 0);
-                $lineTotal = (float) ($d['line_purchase_total'] ?? ($purchasePrice * $qty));
-
-                if (! isset($productMap[$productId])) {
-                    $productMap[$productId] = [
-                        'product_id' => $d['product_id'] ?? null,
-                        'product_name' => $d['product_name'] ?? 'Unknown Product',
-                        'sku' => $d['sku'] ?? '—',
-                        'purchase_price' => $purchasePrice,
-                        'total_qty' => 0,
-                        'total_cost' => 0.0,
-                        'shipment_count' => 0,
-                    ];
-                }
-
-                $productMap[$productId]['total_qty'] += $qty;
-                $productMap[$productId]['total_cost'] += $lineTotal;
-                $productMap[$productId]['shipment_count']++;
-            }
-        }
-
-        // Sort by total quantity descending
-        $productSummary = collect($productMap)->sortByDesc('total_qty')->values();
-
-        $periodStats = [
-            'count' => $periodEntries->count(),
-            'total_qty' => (int) $productSummary->sum('total_qty'),
-            'total_cost' => (float) $productSummary->sum('total_cost'),
-            'unique_products' => $productSummary->count(),
-        ];
-
-        return view('admin.accounting.movements.index', compact(
-            'productSummary',
-            'periodEntries',
+        return view('admin.accounting.movements.index', array_merge($reportData, compact(
             'startDate',
             'endDate',
+            'showAll',
             'title',
-            'sourceType',
-            'monthlyBreakdown',
-            'monthTotals',
-            'periodStats'
-        ));
+            'sourceType'
+        )));
     }
 
     private function dateValue(mixed $value, Carbon $fallback): string

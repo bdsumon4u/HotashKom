@@ -94,6 +94,7 @@ class PurchaseReturnController extends Controller
 
                     $productMap[$productId] = [
                         'product_id' => $productId,
+                        'edit_id' => $product ? (int) ($product->parent_id ?: $product->id) : $productId,
                         'product_name' => $productName,
                         'sku' => $product?->sku ?? '—',
                         'total_qty' => 0,

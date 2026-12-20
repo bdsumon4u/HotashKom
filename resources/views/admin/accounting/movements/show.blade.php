@@ -54,7 +54,13 @@
                     <div class="small text-dark mt-1">Charged Account: <strong>{{ $adjustmentTarget->account->name }}</strong></div>
                 @endif
                 @if($journalEntry->reference)<div class="small text-muted">Tracking / Reference: {{ $journalEntry->reference }}</div>@endif
-                @if($inventoryMovement)<div class="small font-weight-bold text-primary">{{ $isPayout ? 'In Courier value settled' : ($isStockAdjustment ? 'Inventory value written off' : 'Inventory value moved') }}: {!! theMoney((float) ($inventoryMovement->debit ?: $inventoryMovement->credit)) !!}</div>@endif
+                @if($inventoryMovement)
+                    @php
+                        $movedDebit = (float) $inventoryMovement->debit;
+                        $movedValue = $movedDebit > 0 ? $movedDebit : (float) $inventoryMovement->credit;
+                    @endphp
+                    <div class="small font-weight-bold text-primary">{{ $isPayout ? 'In Courier value settled' : ($isStockAdjustment ? 'Inventory value written off' : 'Inventory value moved') }}: {!! theMoney($movedValue) !!}</div>
+                @endif
             </div>
             <a href="{{ $backRoute }}" class="btn btn-outline-secondary btn-sm">{{ $isPayout ? 'Transactions' : 'Back to history' }}</a>
         </div>

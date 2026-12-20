@@ -248,7 +248,7 @@ class CourierPayoutCreate extends Component
                 )
             );
 
-            return to_route('admin.accounting.transactions.index');
+            return to_route('admin.accounting.settlements.index');
         });
     }
 
