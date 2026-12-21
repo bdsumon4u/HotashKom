@@ -7,12 +7,13 @@ use App\Services\StoreMigrationExporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MigrationExportController extends Controller
 {
     public function __construct(public StoreMigrationExporter $exporter) {}
 
-    public function manifest(Request $request): JsonResponse
+    public function manifest(Request $request): JsonResponse|StreamedResponse
     {
         if ($request->boolean('preview')) {
             return response()->json($this->exporter->summary())
@@ -24,12 +25,32 @@ class MigrationExportController extends Controller
         $grant = (string) $request->query('grant', '');
         $expires = (int) $request->query('expires', 0);
 
-        return response()->json(
-            $this->exporter->export($includeOrders, $includeIntegrations, true, $grant, $expires > 0 ? $expires : null),
-            200,
-            ['Cache-Control' => 'private, no-store, max-age=0'],
-            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        $manifestPath = $this->exporter->writeManifestToTempFile(
+            $includeOrders,
+            $includeIntegrations,
+            true,
+            $grant,
+            $expires > 0 ? $expires : null,
         );
+        $size = filesize($manifestPath);
+
+        return response()->stream(function () use ($manifestPath): void {
+            $handle = fopen($manifestPath, 'rb');
+            try {
+                if ($handle !== false) {
+                    fpassthru($handle);
+                }
+            } finally {
+                if (is_resource($handle)) {
+                    fclose($handle);
+                }
+                @unlink($manifestPath);
+            }
+        }, 200, array_filter([
+            'Content-Type' => 'application/json',
+            'Content-Length' => $size !== false ? (string) $size : null,
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]));
     }
 
     public function media(Request $request): BinaryFileResponse|JsonResponse

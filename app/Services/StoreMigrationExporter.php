@@ -14,7 +14,7 @@ class StoreMigrationExporter
 {
     public const BUNDLE_VERSION = 1;
 
-    private const CHUNK_SIZE = 500;
+    private const CHUNK_SIZE = 200;
 
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR;
 
@@ -322,6 +322,63 @@ class StoreMigrationExporter
         $mediaRoot = $directory.'/media';
         File::ensureDirectoryExists($mediaRoot, 0755);
 
+        return $this->writeManifestFile(
+            $directory.'/manifest.json',
+            $includeOrders,
+            $includeIntegrations,
+            withSignedUrls: false,
+            grant: '',
+            expiresAtTimestamp: null,
+            mediaRoot: $mediaRoot,
+        );
+    }
+
+    /**
+     * Stream the HTTP migration manifest to a temporary JSON file in bounded memory.
+     */
+    public function writeManifestToTempFile(
+        bool $includeOrders = true,
+        bool $includeIntegrations = true,
+        bool $withSignedUrls = true,
+        string $grant = '',
+        ?int $expiresAtTimestamp = null,
+    ): string {
+        $directory = storage_path('app/migration-exports');
+        File::ensureDirectoryExists($directory, 0755);
+        $manifestPath = $directory.'/manifest-'.bin2hex(random_bytes(8)).'.json';
+
+        try {
+            $this->writeManifestFile(
+                $manifestPath,
+                $includeOrders,
+                $includeIntegrations,
+                withSignedUrls: $withSignedUrls,
+                grant: $grant,
+                expiresAtTimestamp: $expiresAtTimestamp,
+                mediaRoot: null,
+            );
+        } catch (\Throwable $error) {
+            if (is_file($manifestPath)) {
+                @unlink($manifestPath);
+            }
+            throw $error;
+        }
+
+        return $manifestPath;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function writeManifestFile(
+        string $manifestPath,
+        bool $includeOrders,
+        bool $includeIntegrations,
+        bool $withSignedUrls,
+        string $grant,
+        ?int $expiresAtTimestamp,
+        ?string $mediaRoot,
+    ): array {
         $connection = DB::connection();
         $wasLogging = $connection->logging();
         if ($wasLogging) {
@@ -329,8 +386,7 @@ class StoreMigrationExporter
         }
 
         $appUrl = rtrim((string) config('app.url'), '/');
-        $bodyPath = $directory.'/manifest.body.tmp';
-        $manifestPath = $directory.'/manifest.json';
+        $bodyPath = $manifestPath.'.body.tmp';
 
         $bodyHandle = fopen($bodyPath, 'wb');
         if ($bodyHandle === false) {
@@ -433,6 +489,10 @@ class StoreMigrationExporter
                 $counts['order_notes'] = $this->writeEmptySection($bodyHandle, 'order_notes');
             }
 
+            $expiresAt = $expiresAtTimestamp !== null && $expiresAtTimestamp > time()
+                ? Carbon::createFromTimestamp($expiresAtTimestamp)
+                : now()->addHours(24);
+
             ksort($mediaPaths);
             $copied = 0;
             $missing = 0;
@@ -451,7 +511,7 @@ class StoreMigrationExporter
 
                 if ($local === null) {
                     $missing++;
-                } else {
+                } elseif ($mediaRoot !== null) {
                     $destination = $mediaRoot.'/'.$relative;
                     File::ensureDirectoryExists(dirname($destination), 0755);
                     if (! copy($local, $destination)) {
@@ -459,6 +519,16 @@ class StoreMigrationExporter
                     }
                     $entry['bundled'] = true;
                     $copied++;
+                } elseif ($withSignedUrls) {
+                    $params = ['path' => $relative];
+                    if ($grant !== '') {
+                        $params['grant'] = $grant;
+                    }
+                    $entry['signed_url'] = URL::temporarySignedRoute(
+                        'api.migration.media',
+                        $expiresAt,
+                        $params
+                    );
                 }
 
                 if (! $firstMedia) {
@@ -481,9 +551,11 @@ class StoreMigrationExporter
                 'include_orders' => $includeOrders,
                 'include_integrations' => $includeIntegrations,
                 'counts' => $counts,
-                'media_copied' => $copied,
-                'media_missing' => $missing,
             ];
+            if ($mediaRoot !== null) {
+                $meta['media_copied'] = $copied;
+                $meta['media_missing'] = $missing;
+            }
 
             fclose($bodyHandle);
             $bodyHandle = fopen($bodyPath, 'rb');
