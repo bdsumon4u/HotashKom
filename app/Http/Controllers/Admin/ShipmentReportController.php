@@ -9,7 +9,6 @@ use App\Models\Order;
 use App\Services\ProductReportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
-use Illuminate\Support\Facades\DB;
 
 class ShipmentReportController extends Controller
 {
@@ -57,7 +56,7 @@ class ShipmentReportController extends Controller
     private function generateReport(string $startDate, string $endDate): array
     {
         $orders = Order::whereNotNull('shipped_at')
-            ->whereBetween(DB::raw('DATE(shipped_at)'), [$startDate, $endDate])
+            ->whereBetween('shipped_at', [$startDate.' 00:00:00', $endDate.' 23:59:59'])
             ->get();
 
         $totalShipped = $orders->count();

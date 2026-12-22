@@ -21,11 +21,15 @@ final readonly class ProductReportService
         ?Carbon $shippedAt = null
     ): array {
         $dateRange = [
-            $startDate->startOfDay()->toDateTimeString(),
-            $endDate->endOfDay()->toDateTimeString(),
+            $startDate->copy()->startOfDay()->toDateTimeString(),
+            $endDate->copy()->endOfDay()->toDateTimeString(),
         ];
 
         $orderQuery = Order::query()
+            ->when(
+                $dateType === 'shipped_at',
+                fn ($q) => $q->whereNotNull('shipped_at')
+            )
             ->when(
                 $dateType === 'confirmed_at',
                 fn ($q) => $q->where(fn ($subQuery) => $subQuery->whereBetween('created_at', $dateRange)->orWhereBetween('confirmed_at', $dateRange)),

@@ -65,10 +65,17 @@ class OrderController extends Controller
         }
 
         if ($request->has('start_d') && $request->has('end_d')) {
-            $orders->whereBetween('orders.'.request('date_type', 'status_at'), [
-                $_start->startOfDay()->toDateTimeString(),
-                $_end->endOfDay()->toDateTimeString(),
-            ]);
+            $dateType = request('date_type', 'status_at');
+            $dateRange = [
+                $_start->copy()->startOfDay()->toDateTimeString(),
+                $_end->copy()->endOfDay()->toDateTimeString(),
+            ];
+
+            $orders->when(
+                $dateType === 'confirmed_at',
+                fn ($q) => $q->where(fn ($subQuery) => $subQuery->whereBetween('orders.created_at', $dateRange)->orWhereBetween('orders.confirmed_at', $dateRange)),
+                fn ($q) => $q->whereBetween('orders.'.$dateType, $dateRange)
+            );
         }
 
         if ($request->shipped_at) {

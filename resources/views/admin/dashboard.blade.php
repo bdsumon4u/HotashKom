@@ -58,6 +58,7 @@
                                                 [
                                                     'start_d' => date('Y-m-d'),
                                                     'end_d' => date('Y-m-d'),
+                                                    'date_type' => 'confirmed_at',
                                                 ],
                                                 request()->query(),
                                             ),
@@ -74,6 +75,7 @@
                                         [
                                             'start_d' => date('Y-m-d'),
                                             'end_d' => date('Y-m-d'),
+                                            'date_type' => 'confirmed_at',
                                         ],
                                         request()->query(),
                                     ),
@@ -151,6 +153,7 @@
                                                             [
                                                                 'start_d' => date('Y-m-d'),
                                                                 'end_d' => date('Y-m-d'),
+                                                                'date_type' => 'confirmed_at',
                                                             ],
                                                             request()->query(),
                                                         ),

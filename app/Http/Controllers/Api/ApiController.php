@@ -497,7 +497,7 @@ class ApiController extends Controller
         if (in_array($request->event, ['order.created', 'order.pickup-requested'])) {
             $order->fill([
                 'status' => 'SHIPPING',
-                'shipped_at' => now(),
+                'shipped_at' => $order->shipped_at ?? now(),
                 'data' => [
                     'consignment_id' => $request->consignment_id,
                 ],
@@ -589,7 +589,7 @@ class ApiController extends Controller
         if (in_array($request->status, ['pending'])) {
             $order->fill([
                 'status' => 'SHIPPING',
-                'shipped_at' => now(),
+                'shipped_at' => $order->shipped_at ?? now(),
                 'data' => [
                     'consignment_id' => $request->consignment_id,
                 ],
