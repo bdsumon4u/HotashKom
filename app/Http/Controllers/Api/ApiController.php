@@ -759,11 +759,11 @@ class ApiController extends Controller
 
         if (in_array($event, [
             'parcel.created',
-            'parcel.invoiced',
-            'parcel.picked_up',
-            'parcel.in_transit',
-            'parcel.received_at_point',
-            'parcel.assigned_for_delivery',
+            // 'parcel.invoiced',
+            // 'parcel.picked_up',
+            // 'parcel.in_transit',
+            // 'parcel.received_at_point',
+            // 'parcel.assigned_for_delivery',
         ], true)) {
             $order->status = 'SHIPPING';
             $order->shipped_at = $order->shipped_at ?? now();
