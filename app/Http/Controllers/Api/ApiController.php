@@ -494,7 +494,7 @@ class ApiController extends Controller
         // $order->forceFill(['courier' => ['booking' => 'Pathao'] + $courier]);
 
         info('event: '.$request->event);
-        if (in_array($request->event, ['order.created', 'order.pickup-requested'])) {
+        if (in_array($request->event, ['order.created', /* 'order.pickup-requested' */])) {
             $order->fill([
                 'status' => 'SHIPPING',
                 'shipped_at' => $order->shipped_at ?? now(),
