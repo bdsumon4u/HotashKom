@@ -125,7 +125,7 @@ class PlaceOnindaOrder implements ShouldQueue
             })->filter()->all();
 
             // Prepare order data for Oninda database
-            $orderData = $this->prepareOrderData($resellerOrder, $mappedProducts);
+            $orderData = $this->prepareOrderData($resellerOrder, $mappedProducts, $admin);
             $orderData['user_id'] = $reseller->id;
 
             // Create new order in Oninda database
@@ -147,9 +147,11 @@ class PlaceOnindaOrder implements ShouldQueue
                 // ===== ONINDA DATABASE OPERATIONS (DEFAULT CONNECTION) =====
 
                 // Update admin's last_order_received_at
-                DB::table('admins')
-                    ->where('id', $admin->id)
-                    ->update(['last_order_received_at' => now()]);
+                if ($admin) {
+                    DB::table('admins')
+                        ->where('id', $admin->id)
+                        ->update(['last_order_received_at' => now()]);
+                }
 
                 Log::info("Successfully placed order {$this->orderId} on Oninda as order {$onindaOrder->id}");
             }
@@ -170,51 +172,15 @@ class PlaceOnindaOrder implements ShouldQueue
     /**
      * Assign admin based on configuration and existing orders
      */
-    private function assignAdmin(array $adminIds): object
+    private function assignAdmin(array $adminIds): ?Admin
     {
-        $isRoundRobin = (bool) config('app.round_robin_order_receiving');
-        $adminIds = array_values(array_filter($adminIds, fn ($id): bool => ! is_null($id)));
-
-        $rolePriority = [
-            Admin::SALESMAN,
-            Admin::MANAGER,
-            Admin::ADMIN,
-        ];
-
-        foreach ($rolePriority as $roleId) {
-            $baseQuery = DB::table('admins')
-                ->where('role_id', $roleId)
-                ->where('is_active', true);
-
-            if ($isRoundRobin) {
-                $baseQuery->orderBy('last_order_received_at', 'asc');
-            } else {
-                $baseQuery->inRandomOrder();
-            }
-
-            if (count($adminIds) > 0) {
-                $previousAdmin = (clone $baseQuery)->whereIn('id', $adminIds)->first();
-                if ($previousAdmin) {
-                    return $previousAdmin;
-                }
-            }
-
-            $admin = (clone $baseQuery)->first();
-            if ($admin) {
-                return $admin;
-            }
-        }
-
-        return DB::table('admins')
-            ->where('role_id', Admin::ADMIN)
-            ->orderBy('id', 'asc')
-            ->first();
+        return Admin::assignForOrder($adminIds);
     }
 
     /**
      * Prepare order data for Oninda database
      */
-    private function prepareOrderData(object $resellerOrder, array $mappedProducts): array
+    private function prepareOrderData(object $resellerOrder, array $mappedProducts, ?Admin $admin): array
     {
         // Get base attributes from reseller order
         $attributes = $resellerOrder->getAttributes();
@@ -226,7 +192,7 @@ class PlaceOnindaOrder implements ShouldQueue
         $attributes['courier_report'] = $resellerOrder->courier_report;
 
         // Override specific attributes
-        $attributes['admin_id'] = $resellerOrder->admin_id;
+        $attributes['admin_id'] = $admin?->id;
         $attributes['products'] = $mappedProducts;
 
         // Prepare order data

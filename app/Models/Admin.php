@@ -48,6 +48,59 @@ class Admin extends Authenticatable implements FilamentUser
     ];
 
     /**
+     * Assign an admin for an order, prioritizing active salesmen, then managers, then admins.
+     *
+     * @param  array<int, int|string|null>  $preferredAdminIds
+     */
+    public static function assignForOrder(array $preferredAdminIds = []): ?self
+    {
+        $isRoundRobin = (bool) config('app.round_robin_order_receiving');
+        $preferredAdminIds = array_values(array_filter(
+            $preferredAdminIds,
+            fn ($id): bool => ! is_null($id)
+        ));
+
+        $rolePriority = [
+            self::SALESMAN,
+            self::MANAGER,
+            self::ADMIN,
+        ];
+
+        foreach ($rolePriority as $roleId) {
+            $baseQuery = static::query()
+                ->where('role_id', $roleId)
+                ->where('is_active', true);
+
+            if ($isRoundRobin) {
+                $baseQuery->orderBy('last_order_received_at', 'asc');
+            } else {
+                $baseQuery->inRandomOrder();
+            }
+
+            if (count($preferredAdminIds) > 0) {
+                $previousAdmin = (clone $baseQuery)
+                    ->whereIn('id', $preferredAdminIds)
+                    ->first();
+
+                if ($previousAdmin) {
+                    return $previousAdmin;
+                }
+            }
+
+            $admin = (clone $baseQuery)->first();
+            if ($admin) {
+                return $admin;
+            }
+        }
+
+        return static::query()
+            ->where('role_id', self::ADMIN)
+            ->orderBy('id', 'asc')
+            ->first()
+            ?? static::query()->orderBy('id', 'asc')->first();
+    }
+
+    /**
      * Send the email verification notification.
      */
     public function sendEmailVerificationNotification(): void

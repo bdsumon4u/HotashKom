@@ -382,18 +382,8 @@ class StorefrontController extends Controller
         $oldOrders = Order::select(['id', 'admin_id', 'status'])->where('phone', $phone)->get();
         $adminIds = $oldOrders->pluck('admin_id')->unique()->toArray();
 
-        if (config('app.round_robin_order_receiving')) {
-            $adminQ = Admin::orderByRaw('CASE WHEN is_active = 1 THEN 0 ELSE 1 END, role_id desc, last_order_received_at asc');
-            $admin = count($adminIds) > 0 ? $adminQ->whereIn('id', $adminIds)->first() ?? $adminQ->first() : $adminQ->first();
-        } else {
-            $adminQ = Admin::where('role_id', Admin::SALESMAN)->where('is_active', true)->inRandomOrder();
-            if (count($adminIds) > 0) {
-                $admin = $adminQ->whereIn('id', $adminIds)->first() ?? $adminQ->first() ?? Admin::where('is_active', true)->inRandomOrder()->first();
-            } else {
-                $admin = $adminQ->first() ?? Admin::where('is_active', true)->inRandomOrder()->first();
-            }
-        }
-        $adminId = $admin->id ?? Admin::query()->inRandomOrder()->first()->id;
+        $admin = Admin::assignForOrder($adminIds);
+        $adminId = $admin?->id;
 
         $isFraud = $oldOrders->whereIn('status', ['CANCELLED', 'RETURNED', 'PAID_RETURN'])->count() > 0;
         $isRepeat = $oldOrders->count() > 0;

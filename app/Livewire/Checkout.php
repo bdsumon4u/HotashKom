@@ -476,17 +476,7 @@ class Checkout extends Component
             $oldOrders = Order::select(['id', 'admin_id', 'status'])->where('phone', $data['phone'])->get();
             $adminIds = $oldOrders->pluck('admin_id')->unique()->toArray();
 
-            if (config('app.round_robin_order_receiving')) {
-                $adminQ = Admin::orderByRaw('CASE WHEN is_active = 1 THEN 0 ELSE 1 END, role_id desc, last_order_received_at asc');
-                $admin = count($adminIds) > 0 ? $adminQ->whereIn('id', $adminIds)->first() ?? $adminQ->first() : $adminQ->first();
-            } else {
-                $adminQ = Admin::where('role_id', Admin::SALESMAN)->where('is_active', true)->inRandomOrder();
-                if (count($adminIds) > 0) {
-                    $admin = $adminQ->whereIn('id', $adminIds)->first() ?? $adminQ->first() ?? Admin::where('is_active', true)->inRandomOrder()->first();
-                } else {
-                    $admin = $adminQ->first() ?? Admin::where('is_active', true)->inRandomOrder()->first();
-                }
-            }
+            $admin = Admin::assignForOrder($adminIds);
 
             $orderData = [
                 'courier' => 'Other',
@@ -534,7 +524,7 @@ class Checkout extends Component
 
             $data += [
                 'source_id' => config('app.instant_order_forwarding') ? 0 : null,
-                'admin_id' => $admin->id ?? Admin::query()->inRandomOrder()->first()->id,
+                'admin_id' => $admin?->id,
                 'user_id' => $user->id, // If User Logged In
                 'status' => $status,
                 'status_at' => now()->toDateTimeString(),
@@ -551,7 +541,7 @@ class Checkout extends Component
             }
 
             defer(function () use ($admin, $user, $order, $allowPerHour, $allowPerDay): void {
-                $admin->update(['last_order_received_at' => now()]);
+                $admin?->update(['last_order_received_at' => now()]);
                 $user->notify(new OrderPlaced($order));
 
                 deleteOrUpdateCart();

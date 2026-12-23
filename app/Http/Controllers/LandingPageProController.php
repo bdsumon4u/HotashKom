@@ -419,15 +419,7 @@ class LandingPageProController extends Controller
             $oldOrders = Order::select(['id', 'admin_id', 'status'])->where('phone', $validated['phone'])->get();
             $adminIds = $oldOrders->pluck('admin_id')->unique()->toArray();
 
-            if (config('app.round_robin_order_receiving')) {
-                $adminQuery = Admin::orderByRaw('CASE WHEN is_active = 1 THEN 0 ELSE 1 END, role_id desc, last_order_received_at asc');
-                $admin = count($adminIds) > 0 ? $adminQuery->whereIn('id', $adminIds)->first() ?? $adminQuery->first() : $adminQuery->first();
-            } else {
-                $adminQuery = Admin::where('role_id', Admin::SALESMAN)->where('is_active', true)->inRandomOrder();
-                $admin = count($adminIds) > 0
-                    ? $adminQuery->whereIn('id', $adminIds)->first() ?? $adminQuery->first() ?? Admin::where('is_active', true)->inRandomOrder()->first()
-                    : $adminQuery->first() ?? Admin::where('is_active', true)->inRandomOrder()->first();
-            }
+            $admin = Admin::assignForOrder($adminIds);
 
             $orderModel = new Order;
             $subtotal = (float) collect($productsPayload)->sum(
@@ -444,7 +436,7 @@ class LandingPageProController extends Controller
 
             $order = Order::create([
                 'source_id' => config('app.instant_order_forwarding') ? 0 : null,
-                'admin_id' => $admin->id ?? Admin::query()->inRandomOrder()->first()->id,
+                'admin_id' => $admin?->id,
                 'user_id' => $user->id,
                 'name' => $validated['name'],
                 'phone' => $validated['phone'],
