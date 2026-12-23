@@ -172,28 +172,43 @@ class PlaceOnindaOrder implements ShouldQueue
      */
     private function assignAdmin(array $adminIds): object
     {
-        if (config('app.round_robin_order_receiving')) {
-            $adminQ = DB::table('admins')
-                ->orderByRaw('CASE WHEN is_active = 1 THEN 0 ELSE 1 END, role_id desc, last_order_received_at asc');
+        $isRoundRobin = (bool) config('app.round_robin_order_receiving');
+        $adminIds = array_values(array_filter($adminIds, fn ($id): bool => ! is_null($id)));
 
-            $admin = count($adminIds) > 0 ? $adminQ->whereIn('id', $adminIds)->first() ?? $adminQ->first() : $adminQ->first();
-        } else {
-            $adminQ = DB::table('admins')
-                ->where('role_id', Admin::SALESMAN)
-                ->where('is_active', true)
-                ->inRandomOrder();
+        $rolePriority = [
+            Admin::SALESMAN,
+            Admin::MANAGER,
+            Admin::ADMIN,
+        ];
+
+        foreach ($rolePriority as $roleId) {
+            $baseQuery = DB::table('admins')
+                ->where('role_id', $roleId)
+                ->where('is_active', true);
+
+            if ($isRoundRobin) {
+                $baseQuery->orderBy('last_order_received_at', 'asc');
+            } else {
+                $baseQuery->inRandomOrder();
+            }
 
             if (count($adminIds) > 0) {
-                $admin = $adminQ->whereIn('id', $adminIds)->first()
-                    ?? $adminQ->first()
-                    ?? DB::table('admins')->where('is_active', true)->inRandomOrder()->first();
-            } else {
-                $admin = $adminQ->first()
-                    ?? DB::table('admins')->where('is_active', true)->inRandomOrder()->first();
+                $previousAdmin = (clone $baseQuery)->whereIn('id', $adminIds)->first();
+                if ($previousAdmin) {
+                    return $previousAdmin;
+                }
+            }
+
+            $admin = (clone $baseQuery)->first();
+            if ($admin) {
+                return $admin;
             }
         }
 
-        return $admin;
+        return DB::table('admins')
+            ->where('role_id', Admin::ADMIN)
+            ->orderBy('id', 'asc')
+            ->first();
     }
 
     /**
