@@ -78,6 +78,7 @@
 
         .product-card__image {
             aspect-ratio: 1 / 1;
+            flex-shrink: 0;
             overflow: hidden;
             padding: 8px !important;
             margin-bottom: 8px;
@@ -88,17 +89,20 @@
         }
 
         .product-card__image a {
-            display: flex;
+            display: flex !important;
             align-items: center;
             justify-content: center;
             width: 100%;
             height: 100%;
+            padding-bottom: 0 !important;
+            position: relative;
             text-decoration: none !important;
             color: inherit;
             overflow: hidden;
         }
 
         .product-card__image img {
+            position: static !important;
             width: 100%;
             height: 100%;
             object-fit: contain !important;
