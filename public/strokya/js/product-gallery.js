@@ -347,7 +347,10 @@
                         xzoom.destroy();
                     } catch (e) {}
                 }
+                $(this).removeData('xzoom');
             });
+
+            $galleryLinks.off('click mouseenter');
 
             if (typeof $.fn.xzoom === 'function') {
                 $('.xzoom, .xzoom-gallery').xzoom({
@@ -359,6 +362,27 @@
                 });
             }
 
+            const registerVariantChangeHandler = (handler) => {
+                window.__handleVariantChange = handler;
+
+                if (!window.__variantChangeListenerRegistered) {
+                    const registerVariantListener = () => {
+                        if (window.__variantChangeListenerRegistered || !window.Livewire?.on) {
+                            return;
+                        }
+                        window.__variantChangeListenerRegistered = true;
+                        window.Livewire.on('variantChanged', (event) => {
+                            window.__handleVariantChange?.(event);
+                        });
+                    };
+                    if (window.Livewire?.on) {
+                        registerVariantListener();
+                    } else {
+                        document.addEventListener('livewire:init', registerVariantListener, { once: true });
+                    }
+                }
+            };
+
             setTimeout(() => {
                 const $mainXzoom = $('.xzoom');
                 const $leftBtn = $('.zoom-control.left');
@@ -367,6 +391,12 @@
                 const lastG = linksCount - 1;
 
                 if (linksCount <= 1) {
+                    registerVariantChangeHandler(function(event) {
+                        const variantImageSrc = event?.variantImageSrc;
+                        if ($mainXzoom.length && variantImageSrc) {
+                            $mainXzoom.attr('src', variantImageSrc).attr('xoriginal', variantImageSrc);
+                        }
+                    });
                     return;
                 }
 
@@ -477,48 +507,56 @@
                 // Start auto-navigation after initialization
                 setTimeout(startAutoNavigation, 500);
 
-                window.__handleVariantChange = function(event) {
+                registerVariantChangeHandler(function(event) {
                     const variantId = Number(event?.variantId);
-                    if (!variantId) {
-                        return;
-                    }
+                    const variantImageSrc = event?.variantImageSrc || null;
+                    let $targetLink = $();
 
-                    const $variantImage = $('.variant-image').filter(function() {
-                        const ids = $(this).data('variant-ids');
-                        return Array.isArray(ids) && ids.map(Number).includes(variantId);
-                    }).first();
+                    if (variantId) {
+                        const $variantImage = $('.variant-image').filter(function() {
+                            const ids = $(this).data('variant-ids');
+                            return Array.isArray(ids) && ids.map(Number).includes(variantId);
+                        }).first();
 
-                    if ($variantImage.length) {
-                        const $link = $variantImage.closest('a');
-                        if ($link.length) {
-                            // Find the index of this link in the gallery
-                            const targetIndex = $galleryLinks.index($link);
-                            if (targetIndex >= 0) {
-                                setTimeout(() => {
-                                    changeSlide(targetIndex, true);
-                                }, 100);
-                                resetAutoNavigation();
-                            }
+                        if ($variantImage.length) {
+                            $targetLink = $variantImage.closest('a');
                         }
                     }
-                };
 
-                if (!window.__variantChangeListenerRegistered) {
-                    const registerVariantListener = () => {
-                        if (window.__variantChangeListenerRegistered || !window.Livewire?.on) {
+                    if (!$targetLink.length && variantImageSrc) {
+                        $targetLink = $galleryLinks.filter(function() {
+                            const $link = $(this);
+                            const $img = $link.find('img');
+                            return $link.attr('href') === variantImageSrc
+                                || $img.attr('src') === variantImageSrc
+                                || $img.attr('xpreview') === variantImageSrc;
+                        }).first();
+                    }
+
+                    if ($targetLink.length) {
+                        const targetIndex = $galleryLinks.index($targetLink);
+                        if (targetIndex >= 0) {
+                            setTimeout(() => {
+                                changeSlide(targetIndex, true);
+                                const nextPreview = $targetLink.find('img').attr('xpreview')
+                                    || $targetLink.find('img').attr('src')
+                                    || $targetLink.attr('href');
+                                const nextOriginal = $targetLink.attr('href') || nextPreview;
+                                if ($mainXzoom.length && nextPreview && $mainXzoom.attr('src') !== nextPreview) {
+                                    $mainXzoom.attr('src', nextPreview).attr('xoriginal', nextOriginal);
+                                    $galleryLinks.find('img').removeClass('xactive');
+                                    $targetLink.find('img').addClass('xactive');
+                                }
+                            }, 100);
+                            resetAutoNavigation();
                             return;
                         }
-                        window.__variantChangeListenerRegistered = true;
-                        window.Livewire.on('variantChanged', (event) => {
-                            window.__handleVariantChange?.(event);
-                        });
-                    };
-                    if (window.Livewire?.on) {
-                        registerVariantListener();
-                    } else {
-                        document.addEventListener('livewire:init', registerVariantListener, { once: true });
                     }
-                }
+
+                    if ($mainXzoom.length && variantImageSrc) {
+                        $mainXzoom.attr('src', variantImageSrc).attr('xoriginal', variantImageSrc);
+                    }
+                });
 
                 window.__productShowCleanup = function() {
                     clearTimeout(autoNavigationTimer);
@@ -542,7 +580,7 @@
     registerLazyRelatedProductsComponent();
 
     document.addEventListener('DOMContentLoaded', runInitializers);
-    document.addEventListener('livewire:navigate', runInitializers);
+    document.addEventListener('livewire:navigated', runInitializers);
 
     if (document.readyState !== 'loading') {
         runInitializers();

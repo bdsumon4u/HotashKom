@@ -51,7 +51,7 @@ return [
     |
     */
 
-    'asset_version' => env('APP_ASSET_VERSION', '1.0.3'),
+    'asset_version' => env('APP_ASSET_VERSION', '1.0.4'),
 
     // Check: Order->adjustStock
     'orders' => [

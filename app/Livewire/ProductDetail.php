@@ -50,6 +50,7 @@ class ProductDetail extends Component
         $variation = $this->product->variations->first(fn ($item) => $item->options->pluck('id')->diff($this->options)->isEmpty());
 
         if ($variation) {
+            $variation->loadMissing('images');
             $this->selectedVar = $variation;
             $this->maxQuantity = $variation->purchaseQuantityLimit((int) (setting('fraud')->max_qty_per_product ?? 3));
             $this->quantity = max(1, min($this->quantity, $this->maxQuantity));
