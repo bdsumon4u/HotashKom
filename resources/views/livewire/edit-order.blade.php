@@ -64,6 +64,7 @@
                     </div>
                     <x-error field="courier" />
                 </div>
+                @if (config('pathao.legacy', true))
                 @php
                     $showPathaoFields = $courier === 'Pathao' || (config('paperfly.enabled') && $courier === 'Paperfly');
                 @endphp
@@ -100,6 +101,7 @@
                         <input type="number" wire:model="weight" class="form-control" placeholder="Weight in KG" @disabled(isReseller() && !is_null($order->source_id))>
                     </div>
                 </div>
+                @endif
                 <div Redx class="form-row @if ($courier != 'Redx') d-none @endif">
                     <div class="form-group col-md-6">
                         <label for="">Area</label>

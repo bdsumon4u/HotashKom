@@ -133,7 +133,7 @@ class EditOrder extends Component
             config('paperfly.enabled') ? 'Paperfly' : null,
         ]);
 
-        if ((setting('Pathao')->enabled ?? false) && in_array($this->courier, $couriersRequiringLocation, true)) {
+        if (config('pathao.legacy', true) && (setting('Pathao')->enabled ?? false) && in_array($this->courier, $couriersRequiringLocation, true)) {
             return [
                 'city_id' => ['required'],
                 'area_id' => ['required'],
@@ -701,8 +701,8 @@ class EditOrder extends Component
         return view('livewire.edit-order', [
             'products' => $products,
             'selectedProductParents' => $selectedProductParents,
-            'pathaoCities' => collect($this->order->pathaoCityList()),
-            'pathaoAreas' => collect($this->order->pathaoAreaList($this->city_id)),
+            'pathaoCities' => config('pathao.legacy', true) ? collect($this->order->pathaoCityList()) : collect(),
+            'pathaoAreas' => config('pathao.legacy', true) ? collect($this->order->pathaoAreaList($this->city_id)) : collect(),
         ]);
     }
 }

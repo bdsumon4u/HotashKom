@@ -495,8 +495,6 @@ class OrderController extends Controller
             'recipient_name' => $order->name ?? 'N/A', // Customer name
             'recipient_phone' => Str::after($order->phone, '+88') ?? '', // Customer phone
             'recipient_address' => $order->address ?? 'N/A', // Customer address
-            'recipient_city' => $order->data['city_id'], // Find in city method
-            'recipient_zone' => $order->data['area_id'], // Find in zone method
             // "recipient_area"      => "", // Find in Area method
             'delivery_type' => 48, // 48 for normal delivery or 12 for on demand delivery
             'item_type' => 2, // 1 for document, 2 for parcel
@@ -506,6 +504,11 @@ class OrderController extends Controller
             'amount_to_collect' => $this->calculateOrderCollectionAmount($order), // amount to collect
             // "item_description"    => $this->getProductsDetails($order->id), // product details
         ];
+
+        if (config('pathao.legacy', true)) {
+            $data['recipient_city'] = $order->data['city_id']; // Find in city method
+            $data['recipient_zone'] = $order->data['area_id']; // Find in zone method
+        }
 
         $data = Pathao::order()->create($data);
 
