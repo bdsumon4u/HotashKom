@@ -40,7 +40,7 @@ Schedule::command('oninda:dispatch-orders')
 
 Schedule::command('sync:reseller-order-status --pending')
     ->everyFiveMinutes()
-    ->when(fn (): bool => isOninda())
+    ->when(fn (): bool => isOninda() && (bool) config('app.resell'))
     ->withoutOverlapping()
     ->runInBackground();
 

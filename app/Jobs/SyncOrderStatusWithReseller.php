@@ -26,7 +26,7 @@ class SyncOrderStatusWithReseller implements ShouldQueue
      */
     public function handle(): void
     {
-        if (! isOninda()) {
+        if (! isOninda() || ! config('app.resell')) {
             return;
         }
 

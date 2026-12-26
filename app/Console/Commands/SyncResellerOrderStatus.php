@@ -33,8 +33,8 @@ class SyncResellerOrderStatus extends Command
      */
     public function handle(): int
     {
-        if (! isOninda()) {
-            $this->error('This command must be run on the master site.');
+        if (! isOninda() || ! config('app.resell')) {
+            $this->error('This command must be run on the master site with reselling enabled.');
 
             return self::FAILURE;
         }

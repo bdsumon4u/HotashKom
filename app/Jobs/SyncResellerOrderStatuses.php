@@ -45,7 +45,7 @@ class SyncResellerOrderStatuses implements ShouldBeUnique, ShouldQueue
      */
     public function handle(): void
     {
-        if (! isOninda()) {
+        if (! isOninda() || ! config('app.resell')) {
             return;
         }
 
