@@ -395,20 +395,25 @@
                     }
 
                     const tag = active.tagName;
-                    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+                    if (tag === 'TEXTAREA' || active.isContentEditable) {
                         return true;
                     }
 
-                    if (active.isContentEditable) {
-                        return true;
+                    if (tag === 'INPUT') {
+                        const nonTypingTypes = new Set([
+                            'radio', 'checkbox', 'button', 'submit', 'reset',
+                            'range', 'color', 'image', 'file', 'hidden',
+                        ]);
+                        const inputType = (active.getAttribute('type') || 'text').toLowerCase();
+                        return !nonTypingTypes.has(inputType);
                     }
 
                     return false;
                 };
 
                 // Change slide, but skip when the user is typing to avoid closing the keyboard/search box
-                const changeSlide = (targetIndex) => {
-                    if (isUserTyping()) {
+                const changeSlide = (targetIndex, force = false) => {
+                    if (!force && isUserTyping()) {
                         return;
                     }
 
@@ -473,10 +478,14 @@
                 setTimeout(startAutoNavigation, 500);
 
                 window.__handleVariantChange = function(event) {
-                    const variantId = event.variantId;
+                    const variantId = Number(event?.variantId);
+                    if (!variantId) {
+                        return;
+                    }
+
                     const $variantImage = $('.variant-image').filter(function() {
                         const ids = $(this).data('variant-ids');
-                        return Array.isArray(ids) && ids.includes(variantId);
+                        return Array.isArray(ids) && ids.map(Number).includes(variantId);
                     }).first();
 
                     if ($variantImage.length) {
@@ -486,7 +495,7 @@
                             const targetIndex = $galleryLinks.index($link);
                             if (targetIndex >= 0) {
                                 setTimeout(() => {
-                                    changeSlide(targetIndex);
+                                    changeSlide(targetIndex, true);
                                 }, 100);
                                 resetAutoNavigation();
                             }
@@ -495,14 +504,20 @@
                 };
 
                 if (!window.__variantChangeListenerRegistered) {
-                    window.__variantChangeListenerRegistered = true;
                     const registerVariantListener = () => {
-                        Livewire.on('variantChanged', (event) => {
+                        if (window.__variantChangeListenerRegistered || !window.Livewire?.on) {
+                            return;
+                        }
+                        window.__variantChangeListenerRegistered = true;
+                        window.Livewire.on('variantChanged', (event) => {
                             window.__handleVariantChange?.(event);
                         });
                     };
-                    window.Livewire ? registerVariantListener()
-                        : document.addEventListener('livewire:load', registerVariantListener, { once: true });
+                    if (window.Livewire?.on) {
+                        registerVariantListener();
+                    } else {
+                        document.addEventListener('livewire:init', registerVariantListener, { once: true });
+                    }
                 }
 
                 window.__productShowCleanup = function() {
