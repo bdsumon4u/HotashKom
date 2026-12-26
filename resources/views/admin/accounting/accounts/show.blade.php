@@ -420,7 +420,7 @@
                         <h6 class="font-weight-bold text-dark mb-0">
                             <i class="fa fa-calendar text-primary mr-1"></i> Monthly Transaction Summary
                         </h6>
-                        <span class="text-muted small">Aggregated debits, credits, and ending balance by month</span>
+                        <span class="text-muted small">Latest 3 months (current &amp; previous 2) — aggregated debits, credits, and ending balance</span>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-hover table-bordered table-statement mb-0">

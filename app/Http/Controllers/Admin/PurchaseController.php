@@ -20,11 +20,14 @@ class PurchaseController extends Controller
     /**
      * Display a listing of purchases with stock reports.
      */
-    public function index()
+    public function index(Request $request): View
     {
         abort_unless(request()->user()->is('admin'), 403, 'You don\'t have permission.');
 
-        return view('admin.purchases.index', Product::stockStatistics());
+        $reportData = $this->buildPurchaseReportData($request);
+        $stockStats = Product::stockStatistics();
+
+        return view('admin.purchases.index', array_merge($stockStats, $reportData));
     }
 
     /**
@@ -34,34 +37,55 @@ class PurchaseController extends Controller
     {
         abort_unless(request()->user()->is('admin'), 403, 'You don\'t have permission.');
 
+        return view('admin.purchases.report', $this->buildPurchaseReportData($request));
+    }
+
+    /**
+     * Build shared purchase report data (KPI stats, max 3-month breakdown, product summary, PO list).
+     *
+     * @return array<string, mixed>
+     */
+    private function buildPurchaseReportData(Request $request): array
+    {
         $supplierId = $request->filled('supplier_id') ? (int) $request->input('supplier_id') : null;
         $showAll = $request->boolean('all');
+        $selectedMonth = null;
 
         if ($showAll) {
             $firstPurchaseDate = Purchase::min('purchase_date');
             $startDate = $firstPurchaseDate ? Carbon::parse($firstPurchaseDate)->toDateString() : now()->startOfMonth()->toDateString();
             $endDate = now()->endOfMonth()->toDateString();
         } elseif ($request->filled('month')) {
-            $monthInput = (string) $request->input('month');
-            $startDate = Carbon::parse($monthInput.'-01')->startOfMonth()->toDateString();
-            $endDate = Carbon::parse($monthInput.'-01')->endOfMonth()->toDateString();
-        } else {
+            $selectedMonth = (string) $request->input('month');
+            $startDate = Carbon::parse($selectedMonth.'-01')->startOfMonth()->toDateString();
+            $endDate = Carbon::parse($selectedMonth.'-01')->endOfMonth()->toDateString();
+        } elseif ($request->filled('start_d') || $request->filled('end_d')) {
             $startDate = $this->dateValue($request->input('start_d'), now()->startOfMonth());
             $endDate = $this->dateValue($request->input('end_d'), now()->endOfMonth());
+        } else {
+            $selectedMonth = now()->format('Y-m');
+            $startDate = now()->startOfMonth()->toDateString();
+            $endDate = now()->endOfMonth()->toDateString();
         }
 
-        // Monthly breakdown across all purchases (optionally filtered by supplier)
+        // Monthly breakdown capped to current month and previous 2 months (max 3 months)
+        $monthlyStart = now()->startOfMonth()->subMonthsNoOverflow(2)->toDateString();
+        $monthlyEnd = now()->endOfMonth()->toDateString();
+
         $monthlyOrderStats = Purchase::query()
             ->when($supplierId, fn ($q) => $q->where('supplier_id', $supplierId))
+            ->whereBetween('purchase_date', [$monthlyStart, $monthlyEnd])
             ->selectRaw("DATE_FORMAT(purchase_date, '%Y-%m') as month_key, COUNT(*) as po_count, SUM(total_amount) as total_amount, SUM(paid_amount) as total_paid, SUM(due_amount) as total_due")
             ->groupByRaw("DATE_FORMAT(purchase_date, '%Y-%m')")
             ->orderByDesc('month_key')
+            ->limit(3)
             ->get()
             ->keyBy('month_key');
 
         $monthlyItemQty = ProductPurchase::query()
             ->join('purchases', 'purchases.id', '=', 'product_purchase.purchase_id')
             ->when($supplierId, fn ($q) => $q->where('purchases.supplier_id', $supplierId))
+            ->whereBetween('purchases.purchase_date', [$monthlyStart, $monthlyEnd])
             ->selectRaw("DATE_FORMAT(purchases.purchase_date, '%Y-%m') as month_key, SUM(product_purchase.quantity) as total_qty")
             ->groupByRaw("DATE_FORMAT(purchases.purchase_date, '%Y-%m')")
             ->pluck('total_qty', 'month_key');
@@ -146,7 +170,7 @@ class PurchaseController extends Controller
 
         $suppliers = Supplier::orderBy('name')->get(['id', 'name', 'company_name']);
 
-        return view('admin.purchases.report', compact(
+        return compact(
             'purchases',
             'productSummary',
             'monthlyBreakdown',
@@ -154,10 +178,11 @@ class PurchaseController extends Controller
             'periodStats',
             'suppliers',
             'supplierId',
+            'selectedMonth',
             'startDate',
             'endDate',
             'showAll'
-        ));
+        );
     }
 
     /**

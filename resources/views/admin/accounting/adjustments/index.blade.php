@@ -218,7 +218,7 @@
                         <h6 class="font-weight-bold text-dark mb-0">
                             <i class="fa fa-calendar text-danger mr-1"></i> Monthly Stock Adjustment Summary
                         </h6>
-                        <span class="text-muted small">Aggregated write-off amounts and reasons grouped by month</span>
+                        <span class="text-muted small">Latest 3 months (current &amp; previous 2) — write-off amounts and reasons</span>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-hover table-bordered table-statement mb-0">

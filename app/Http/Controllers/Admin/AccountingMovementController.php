@@ -59,18 +59,23 @@ class AccountingMovementController extends Controller
         abort_unless(request()->user()->is('admin'), 403);
 
         $showAll = $request->boolean('all');
+        $selectedMonth = null;
 
         if ($showAll) {
             $firstEntryDate = JournalEntry::where('source_type', 'StockAdjustment')->min('entry_date');
             $startDate = $firstEntryDate ? Carbon::parse($firstEntryDate)->toDateString() : now()->startOfMonth()->toDateString();
             $endDate = now()->endOfMonth()->toDateString();
         } elseif ($request->filled('month')) {
-            $monthInput = (string) $request->input('month');
-            $startDate = Carbon::parse($monthInput.'-01')->startOfMonth()->toDateString();
-            $endDate = Carbon::parse($monthInput.'-01')->endOfMonth()->toDateString();
-        } else {
+            $selectedMonth = (string) $request->input('month');
+            $startDate = Carbon::parse($selectedMonth.'-01')->startOfMonth()->toDateString();
+            $endDate = Carbon::parse($selectedMonth.'-01')->endOfMonth()->toDateString();
+        } elseif ($request->filled('start_d') || $request->filled('end_d')) {
             $startDate = $this->dateValue($request->input('start_d'), now()->startOfMonth());
             $endDate = $this->dateValue($request->input('end_d'), now()->endOfMonth());
+        } else {
+            $selectedMonth = now()->format('Y-m');
+            $startDate = now()->startOfMonth()->toDateString();
+            $endDate = now()->endOfMonth()->toDateString();
         }
 
         $entries = JournalEntry::query()
@@ -108,24 +113,33 @@ class AccountingMovementController extends Controller
             ];
         });
 
-        $monthlySummary = $mapped->groupBy(function ($item) {
-            return substr((string) $item['entry_date'], 0, 7);
-        })->map(function ($group, $monthKey) {
-            return [
-                'month' => $monthKey,
-                'month_label' => Carbon::parse($monthKey.'-01')->format('F Y'),
-                'count' => $group->count(),
-                'total_amount' => (float) $group->sum('amount'),
-                'damage_count' => $group->where('reason', 'damage')->count(),
-                'damage_amount' => (float) $group->where('reason', 'damage')->sum('amount'),
-                'gift_count' => $group->where('reason', 'gift')->count(),
-                'gift_amount' => (float) $group->where('reason', 'gift')->sum('amount'),
-                'drawing_count' => $group->where('reason', 'drawing')->count(),
-                'drawing_amount' => (float) $group->where('reason', 'drawing')->sum('amount'),
-                'other_count' => $group->where('reason', 'other')->count(),
-                'other_amount' => (float) $group->where('reason', 'other')->sum('amount'),
-            ];
-        })->sortKeysDesc();
+        $monthlyStart = now()->startOfMonth()->subMonthsNoOverflow(2)->format('Y-m');
+        $monthlyEnd = now()->format('Y-m');
+
+        $monthlySummary = $mapped
+            ->filter(function (array $item) use ($monthlyStart, $monthlyEnd): bool {
+                $monthKey = substr((string) $item['entry_date'], 0, 7);
+
+                return $monthKey >= $monthlyStart && $monthKey <= $monthlyEnd;
+            })
+            ->groupBy(function ($item) {
+                return substr((string) $item['entry_date'], 0, 7);
+            })->map(function ($group, $monthKey) {
+                return [
+                    'month' => $monthKey,
+                    'month_label' => Carbon::parse($monthKey.'-01')->format('F Y'),
+                    'count' => $group->count(),
+                    'total_amount' => (float) $group->sum('amount'),
+                    'damage_count' => $group->where('reason', 'damage')->count(),
+                    'damage_amount' => (float) $group->where('reason', 'damage')->sum('amount'),
+                    'gift_count' => $group->where('reason', 'gift')->count(),
+                    'gift_amount' => (float) $group->where('reason', 'gift')->sum('amount'),
+                    'drawing_count' => $group->where('reason', 'drawing')->count(),
+                    'drawing_amount' => (float) $group->where('reason', 'drawing')->sum('amount'),
+                    'other_count' => $group->where('reason', 'other')->count(),
+                    'other_amount' => (float) $group->where('reason', 'other')->sum('amount'),
+                ];
+            })->sortKeysDesc()->take(3);
 
         $dailySummary = $mapped->groupBy('entry_date')->map(function ($group, $date) {
             return [
@@ -152,6 +166,7 @@ class AccountingMovementController extends Controller
         return view('admin.accounting.adjustments.index', compact(
             'startDate',
             'endDate',
+            'selectedMonth',
             'showAll',
             'mapped',
             'monthlySummary',
@@ -167,18 +182,23 @@ class AccountingMovementController extends Controller
         abort_unless(request()->user()->is('admin'), 403);
 
         $showAll = $request->boolean('all');
+        $selectedMonth = null;
 
         if ($showAll) {
             $firstEntryDate = JournalEntry::where('source_type', $sourceType)->min('entry_date');
             $startDate = $firstEntryDate ? Carbon::parse($firstEntryDate)->toDateString() : now()->startOfMonth()->toDateString();
             $endDate = now()->endOfMonth()->toDateString();
         } elseif ($request->filled('month')) {
-            $monthInput = (string) $request->input('month');
-            $startDate = Carbon::parse($monthInput.'-01')->startOfMonth()->toDateString();
-            $endDate = Carbon::parse($monthInput.'-01')->endOfMonth()->toDateString();
-        } else {
+            $selectedMonth = (string) $request->input('month');
+            $startDate = Carbon::parse($selectedMonth.'-01')->startOfMonth()->toDateString();
+            $endDate = Carbon::parse($selectedMonth.'-01')->endOfMonth()->toDateString();
+        } elseif ($request->filled('start_d') || $request->filled('end_d')) {
             $startDate = $this->dateValue($request->input('start_d'), now()->startOfMonth());
             $endDate = $this->dateValue($request->input('end_d'), now()->endOfMonth());
+        } else {
+            $selectedMonth = now()->format('Y-m');
+            $startDate = now()->startOfMonth()->toDateString();
+            $endDate = now()->endOfMonth()->toDateString();
         }
 
         $reportData = $this->movementReportService->buildMovementHistory($sourceType, $startDate, $endDate, $showAll);
@@ -186,6 +206,7 @@ class AccountingMovementController extends Controller
         return view('admin.accounting.movements.index', array_merge($reportData, compact(
             'startDate',
             'endDate',
+            'selectedMonth',
             'showAll',
             'title',
             'sourceType'

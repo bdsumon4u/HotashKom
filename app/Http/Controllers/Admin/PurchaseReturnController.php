@@ -22,30 +22,41 @@ class PurchaseReturnController extends Controller
 
         $supplierId = $request->filled('supplier_id') ? (int) $request->input('supplier_id') : null;
         $showAll = $request->boolean('all');
+        $selectedMonth = null;
 
         if ($showAll) {
             $firstReturnDate = PurchaseReturn::min('return_date');
             $startDate = $firstReturnDate ? Carbon::parse($firstReturnDate)->toDateString() : now()->startOfMonth()->toDateString();
             $endDate = now()->endOfMonth()->toDateString();
         } elseif ($request->filled('month')) {
-            $monthInput = (string) $request->input('month');
-            $startDate = Carbon::parse($monthInput.'-01')->startOfMonth()->toDateString();
-            $endDate = Carbon::parse($monthInput.'-01')->endOfMonth()->toDateString();
-        } else {
+            $selectedMonth = (string) $request->input('month');
+            $startDate = Carbon::parse($selectedMonth.'-01')->startOfMonth()->toDateString();
+            $endDate = Carbon::parse($selectedMonth.'-01')->endOfMonth()->toDateString();
+        } elseif ($request->filled('start_d') || $request->filled('end_d')) {
             $startDate = $this->dateValue($request->input('start_d'), now()->startOfMonth());
             $endDate = $this->dateValue($request->input('end_d'), now()->endOfMonth());
+        } else {
+            $selectedMonth = now()->format('Y-m');
+            $startDate = now()->startOfMonth()->toDateString();
+            $endDate = now()->endOfMonth()->toDateString();
         }
 
-        // All-time returns (optionally filtered by supplier) for monthly breakdown
+        // Monthly breakdown capped to current month and previous 2 months (max 3 months)
+        $monthlyStart = now()->startOfMonth()->subMonthsNoOverflow(2)->toDateString();
+        $monthlyEnd = now()->endOfMonth()->toDateString();
+
         $allReturns = PurchaseReturn::query()
             ->withSum('items as items_qty', 'quantity')
             ->when($supplierId, fn ($q) => $q->where('supplier_id', $supplierId))
+            ->whereBetween('return_date', [$monthlyStart, $monthlyEnd])
             ->orderByDesc('return_date')
             ->get();
 
         $monthlyBreakdown = $allReturns->groupBy(function (PurchaseReturn $ret): string {
             return $ret->return_date ? $ret->return_date->format('Y-m') : 'unknown';
         })->reject(fn ($group, $key): bool => $key === 'unknown')
+            ->sortKeysDesc()
+            ->take(3)
             ->map(function ($group, string $monthKey): array {
                 return [
                     'month' => $monthKey,
@@ -134,6 +145,7 @@ class PurchaseReturnController extends Controller
             'periodStats',
             'suppliers',
             'supplierId',
+            'selectedMonth',
             'startDate',
             'endDate',
             'showAll'

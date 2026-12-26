@@ -28,6 +28,9 @@ final class ProductMovementReportService
      */
     public function buildMovementHistory(string $sourceType, string $startDate, string $endDate, bool $showAll = false): array
     {
+        $monthlyStart = now()->startOfMonth()->subMonthsNoOverflow(2)->toDateString();
+        $monthlyEnd = now()->endOfMonth()->toDateString();
+
         $allEntries = JournalEntry::query()
             ->where('source_type', $sourceType)
             ->with('items.account')
@@ -36,8 +39,15 @@ final class ProductMovementReportService
             ->get();
 
         $monthlyBreakdown = $allEntries
+            ->filter(function (JournalEntry $entry) use ($monthlyStart, $monthlyEnd): bool {
+                $date = $entry->entry_date?->format('Y-m-d');
+
+                return $date !== null && $date >= $monthlyStart && $date <= $monthlyEnd;
+            })
             ->groupBy(fn (JournalEntry $entry): string => $entry->entry_date ? $entry->entry_date->format('Y-m') : 'unknown')
             ->reject(fn (Collection $group, string $key): bool => $key === 'unknown')
+            ->sortKeysDesc()
+            ->take(3)
             ->map(function (Collection $group, string $monthKey) use ($sourceType): array {
                 $totalQty = 0;
                 $totalCost = 0.0;
@@ -209,11 +219,15 @@ final class ProductMovementReportService
      */
     public function buildUnifiedProductsReport(string $startDate, string $endDate, bool $showAll = false, ?string $search = null): array
     {
+        $monthlyStart = now()->startOfMonth()->subMonthsNoOverflow(2)->toDateString();
+        $monthlyEnd = now()->endOfMonth()->toDateString();
+
         $monthlyMap = [];
 
-        // 1. All-time monthly aggregation for Purchases
+        // 1. Latest 3 months aggregation for Purchases
         $allPurchaseRows = ProductPurchase::query()
             ->join('purchases', 'purchases.id', '=', 'product_purchase.purchase_id')
+            ->whereBetween('purchases.purchase_date', [$monthlyStart, $monthlyEnd])
             ->selectRaw("DATE_FORMAT(purchases.purchase_date, '%Y-%m') as month_key, SUM(product_purchase.quantity) as qty, SUM(product_purchase.subtotal) as amount")
             ->groupByRaw("DATE_FORMAT(purchases.purchase_date, '%Y-%m')")
             ->get();
@@ -228,9 +242,10 @@ final class ProductMovementReportService
             $monthlyMap[$m]['purchased_amount'] += (float) $row->amount;
         }
 
-        // 2. All-time monthly aggregation for Purchase Returns
+        // 2. Latest 3 months aggregation for Purchase Returns
         $allReturnRows = PurchaseReturnItem::query()
             ->join('purchase_returns', 'purchase_returns.id', '=', 'purchase_return_items.purchase_return_id')
+            ->whereBetween('purchase_returns.return_date', [$monthlyStart, $monthlyEnd])
             ->selectRaw("DATE_FORMAT(purchase_returns.return_date, '%Y-%m') as month_key, SUM(purchase_return_items.quantity) as qty, SUM(purchase_return_items.subtotal) as amount")
             ->groupByRaw("DATE_FORMAT(purchase_returns.return_date, '%Y-%m')")
             ->get();
@@ -245,7 +260,7 @@ final class ProductMovementReportService
             $monthlyMap[$m]['purchase_return_amount'] += (float) $row->amount;
         }
 
-        // 3. All-time JournalEntry movements (Shipment, CourierPayout, CourierReturn, StockAdjustment)
+        // 3. JournalEntry movements (Shipment, CourierPayout, CourierReturn, StockAdjustment)
         $movementTypes = ['Shipment', 'CourierPayout', 'CourierReturn', 'StockAdjustment'];
         $allMovements = JournalEntry::query()
             ->whereIn('source_type', $movementTypes)
@@ -255,6 +270,10 @@ final class ProductMovementReportService
 
         foreach ($allMovements as $entry) {
             if (! $entry->entry_date) {
+                continue;
+            }
+            $entryDate = $entry->entry_date->format('Y-m-d');
+            if ($entryDate < $monthlyStart || $entryDate > $monthlyEnd) {
                 continue;
             }
             $m = $entry->entry_date->format('Y-m');
@@ -282,7 +301,7 @@ final class ProductMovementReportService
 
         krsort($monthlyMap);
 
-        $monthlyBreakdown = collect($monthlyMap)->map(function (array $row, string $monthKey): array {
+        $monthlyBreakdown = collect($monthlyMap)->take(3)->map(function (array $row, string $monthKey): array {
             $row['month'] = $monthKey;
             $row['month_label'] = Carbon::parse($monthKey.'-01')->format('F Y');
 

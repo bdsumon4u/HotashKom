@@ -212,7 +212,10 @@ class AccountController extends Controller
             ];
         }
 
-        // 4. Monthly Summary
+        // 4. Monthly Summary (capped to current month and previous 2 months)
+        $monthlyStart = now()->startOfMonth()->subMonthsNoOverflow(2)->format('Y-m');
+        $monthlyEnd = now()->format('Y-m');
+
         $monthlySummary = [];
         $groupedByMonth = collect($transactions)->groupBy(function ($item) {
             return substr((string) $item['date'], 0, 7);
@@ -225,6 +228,10 @@ class AccountController extends Controller
             $mNet = $isDebitNature ? ($mDebit - $mCredit) : ($mCredit - $mDebit);
             $monthRunningBalance += $mNet;
 
+            if ($month < $monthlyStart || $month > $monthlyEnd) {
+                continue;
+            }
+
             $monthlySummary[] = [
                 'month' => $month,
                 'month_label' => Carbon::parse($month.'-01')->format('F Y'),
@@ -235,6 +242,8 @@ class AccountController extends Controller
                 'closing_balance' => $monthRunningBalance,
             ];
         }
+
+        $monthlySummary = collect($monthlySummary)->sortByDesc('month')->take(3)->values()->all();
 
         return view('admin.accounting.accounts.show', compact(
             'account',

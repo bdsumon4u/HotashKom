@@ -396,7 +396,7 @@
             <h5 class="mb-0 font-weight-bold text-dark">
                 <i class="fa fa-calendar text-primary mr-2"></i> Monthly Product Movement Overview
             </h5>
-            <span class="text-muted small">All-time monthly quantities and values across every movement channel</span>
+            <span class="text-muted small">Latest 3 months (current &amp; previous 2) — quantities and values across every movement channel</span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -471,7 +471,7 @@
                     </tbody>
                     <tfoot style="background-color: #f1f5f9; border-top: 2px solid #94a3b8;">
                         <tr>
-                            <th class="font-weight-bold text-dark">Grand Total Summation:</th>
+                            <th class="font-weight-bold text-dark">3-Month Total Summation:</th>
                             <th class="text-right font-roboto font-weight-bold text-primary">
                                 <div>{{ number_format($monthTotals['purchased_qty']) }} pcs</div>
                                 <div class="small text-dark">{!! theMoney($monthTotals['purchased_amount']) !!}</div>

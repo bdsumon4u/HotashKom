@@ -159,7 +159,7 @@
             <h5 class="mb-0 font-weight-bold text-dark">
                 <i class="fa fa-calendar text-primary mr-2"></i> Purchase Monthly Breakdown
             </h5>
-            <span class="text-muted small">Aggregated purchase orders, quantities, bill totals &amp; payments grouped by month</span>
+            <span class="text-muted small">Latest 3 months (current &amp; previous 2) — orders, quantities, bill totals &amp; payments</span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -178,7 +178,7 @@
                     <tbody>
                         @forelse($monthlyBreakdown as $m)
                             @php
-                                $isCurrentSelection = (request('month') === $m['month']);
+                                $isCurrentSelection = ($selectedMonth === $m['month']);
                             @endphp
                             <tr class="{{ $isCurrentSelection ? 'table-primary font-weight-bold' : '' }}">
                                 <td class="font-roboto font-weight-bold text-dark">
@@ -206,7 +206,7 @@
                     </tbody>
                     <tfoot style="background-color: #f1f5f9; border-top: 2px solid #94a3b8;">
                         <tr>
-                            <th class="font-weight-bold text-dark">Grand Total Summation:</th>
+                            <th class="font-weight-bold text-dark">3-Month Total Summation:</th>
                             <th class="text-center font-roboto font-weight-bold text-dark">{{ number_format($monthTotals['count']) }}</th>
                             <th class="text-center font-roboto font-weight-bold text-dark">{{ number_format($monthTotals['total_qty']) }} pcs</th>
                             <th class="text-right font-roboto font-weight-bold text-dark">{!! theMoney($monthTotals['total_amount']) !!}</th>
@@ -238,7 +238,7 @@
                 <form method="GET" action="{{ route('admin.purchases.report') }}" class="form-inline d-flex align-items-center flex-wrap" style="gap: 8px;">
                     <div class="form-group mb-0">
                         <label for="filter_month" class="mr-2 small font-weight-bold text-muted">Month:</label>
-                        <input id="filter_month" type="month" name="month" class="form-control form-control-sm" style="height: 32px;" value="{{ request('month') }}" onchange="this.form.submit()">
+                        <input id="filter_month" type="month" name="month" class="form-control form-control-sm" style="height: 32px;" value="{{ $selectedMonth }}" onchange="this.form.submit()">
                     </div>
                     <div class="form-group mb-0">
                         <label for="start_d" class="mx-1 small font-weight-bold text-muted">From:</label>
