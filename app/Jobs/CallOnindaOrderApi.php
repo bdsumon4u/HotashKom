@@ -2,13 +2,13 @@
 
 namespace App\Jobs;
 
+use App\Services\WholesalerOrderForwarder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class CallOnindaOrderApi implements ShouldQueue
 {
@@ -24,25 +24,10 @@ class CallOnindaOrderApi implements ShouldQueue
             return;
         }
 
-        $domain = preg_replace('/^www\./', '', parse_url((string) config('app.url'), PHP_URL_HOST));
-        $endpoint = config('app.oninda_url').'/api/reseller/orders/place';
-
-        info('Calling Oninda order API: '.$endpoint, $data = [
-            'order_id' => [$this->orderId],
-            'domain' => $domain,
-        ]);
-
         try {
-            $response = Http::withOptions(['allow_redirects' => ['strict' => true]])->post($endpoint, $data);
-
-            info('Oninda order API response', [
-                'status' => $response->status(),
-                'body' => $response->json() ?? $response->body(),
-            ]);
-
-            $response->throw();
-        } catch (\Exception) {
-            DB::table('orders')->whereIntegerInRaw('id', [$this->orderId])->update(['source_id' => null]);
+            app(WholesalerOrderForwarder::class)->forward([$this->orderId], (string) parse_url((string) config('app.url'), PHP_URL_HOST));
+        } catch (\Exception $e) {
+            Log::warning('Order was not sent to the wholesaler.', ['order_id' => $this->orderId, 'reason' => $e->getMessage()]);
         }
     }
 }
