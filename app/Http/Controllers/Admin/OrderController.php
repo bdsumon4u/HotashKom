@@ -15,6 +15,7 @@ use App\Redx\Exceptions\RedxException;
 use App\Redx\Facade\Redx;
 use App\Services\PaperflyService;
 use App\Services\ProductReportService;
+use App\Services\WholesalerOrderForwarder;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -683,29 +684,12 @@ class OrderController extends Controller
             }
         }
 
-        $domain = preg_replace('/^www\./', '', request()->getHost() ?: parse_url((string) config('app.url'), PHP_URL_HOST));
-        $endpoint = config('app.oninda_url').'/api/reseller/orders/place';
-
         // Set source_id = 0 to indicate processing state
-        DB::table('orders')->whereIntegerInRaw('id', $request->order_id)->update(['source_id' => 0]);
+        DB::table('orders')->whereIntegerInRaw('id', $orders->modelKeys())->update(['source_id' => 0]);
 
         try {
-            // Make API call
-            $response = Http::withOptions(['allow_redirects' => ['strict' => true]])->post($endpoint, [
-                'order_id' => $request->order_id,
-                'domain' => $domain,
-            ]);
-
-            info('Oninda order API response', [
-                'status' => $response->status(),
-                'body' => $response->json() ?? $response->body(),
-            ]);
-
-            $response->throw();
+            app(WholesalerOrderForwarder::class)->forward($orders->modelKeys(), request()->getHost() ?: (string) parse_url((string) config('app.url'), PHP_URL_HOST));
         } catch (\Exception $e) {
-            // If API call fails, revert source_id to NULL
-            DB::table('orders')->whereIntegerInRaw('id', $request->order_id)->update(['source_id' => null]);
-
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Failed to forward orders to the Wholesaler: '.$e->getMessage()], 500);
             } else {
